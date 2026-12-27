@@ -81,13 +81,14 @@ def cancel(backtest_id: str) -> None:
 @router.get("/backtests/{backtest_id}/{table}.csv")
 def export(backtest_id: str, table: str) -> Response:
     row = _get(backtest_id)
-    if row.status != "succeeded" or table not in ("equity", "trades"):
+    rows = {"equity": row.equity, "trades": row.trades}.get(table)
+    if row.status != "succeeded" or rows is None:
         raise HTTPException(404, "Nothing to export")
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     if table == "equity":
         writer.writerow(["time_utc", "strategy_equity_aud", "benchmark_equity_aud"])
-        writer.writerows([iso(at), f"{a:.2f}", f"{b:.2f}"] for at, a, b in row.equity)
+        writer.writerows([iso(at), f"{a:.2f}", f"{b:.2f}"] for at, a, b in rows)
     else:
         columns = [
             "side",
@@ -102,7 +103,7 @@ def export(backtest_id: str, table: str) -> Response:
             "net",
         ]
         writer.writerow(columns)
-        for t in row.trades:
+        for t in rows:
             writer.writerow([iso(t[c]) if c.endswith("_time") else t[c] for c in columns])
     name = f"backtest-{backtest_id[:8]}-{table}.csv"
     return Response(

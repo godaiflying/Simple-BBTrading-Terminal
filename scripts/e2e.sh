@@ -1,15 +1,23 @@
 #!/usr/bin/env bash
-# Web lint and type check, then browser tests against a throwaway copy of the whole app, on its own
-# port and database. Your own paper account is never touched. Needs Docker, Node 22 and Google Chrome.
+# Web lint, type check and Jest tests, then browser tests and an endpoint check against a throwaway copy
+# of the whole app, on its own port and database. Your own paper account is never touched. Needs Docker,
+# Node 22 and Google Chrome.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Quick checks first, so a mistake shows before the slow build.
+# Quick checks first, side by side, so a mistake shows before the slow build.
 (
   cd web
   [ -d node_modules ] || npm ci --no-audit --no-fund
-  npm run -s lint
-  npm run -s typecheck
+  npm run -s lint &
+  lint=$!
+  npm run -s typecheck &
+  types=$!
+  failed=0
+  npm test --silent || failed=1
+  wait "$lint" || failed=1
+  wait "$types" || failed=1
+  exit "$failed"
 )
 
 export WEB_PORT="${E2E_PORT:-3199}" POSTGRES_PASSWORD=southerly-local
@@ -33,3 +41,5 @@ trap finish EXIT
 "${compose[@]}" up -d --wait
 cd web
 E2E_PORT="$WEB_PORT" npx playwright test "$@"
+# Last, so there is a finished backtest to read. Also fails if a new endpoint is not on the checker's list.
+../scripts/check-endpoints.sh "http://localhost:$WEB_PORT"

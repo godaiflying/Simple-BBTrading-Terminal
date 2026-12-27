@@ -104,7 +104,8 @@ class OrderService:
             raise OrderConflict(f"That draft is already {draft.status.replace('_', ' ')}")
         if draft.expires_at is None or draft.expires_at <= now():
             raise OrderConflict("That draft has expired. Ask for a new one")
-        if (terms.instrument_id, terms.side) != (draft.instrument_id, draft.decision["side"]):
+        side = draft.decision["side"] if draft.decision else None
+        if (terms.instrument_id, terms.side) != (draft.instrument_id, side):
             raise OrderConflict("The order no longer matches the draft's instrument and side")
         draft.status, draft.order_id = "accepted", order_id
 

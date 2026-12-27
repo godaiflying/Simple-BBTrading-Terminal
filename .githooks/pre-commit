@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Lint and format check on exactly what is being committed, not on unstaged edits.
+# Turn on once per computer: git config core.hooksPath .githooks
+# A missing tool gives a warning, not a refusal: the same checks run on GitHub.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+changed() { ! git diff --cached --quiet -- "$1"; }
+skip() { echo "pre-commit: $1 not checked: $2" >&2; }
+
+staged="$(mktemp -d)"
+trap 'rm -rf "$staged"' EXIT
+git checkout-index --all --prefix="$staged/"
+
+failed=0
+if changed backend; then
+  version="$(sed -n 's/^ruff==//p' "$staged/backend/requirements-dev.txt")"
+  if docker info >/dev/null 2>&1; then
+    ruff() { docker run --rm -v "$staged/backend:/io:ro" -w /io "ghcr.io/astral-sh/ruff:$version" "$@"; }
+    ruff check --no-cache . || failed=1
+    ruff format --no-cache --check . || failed=1
+  else
+    skip backend "Docker is not running"
+  fi
+fi
+if changed web; then
+  biome="$root/web/node_modules/.bin/biome"
+  if [ -x "$biome" ]; then
+    (cd "$staged/web" && "$biome" check .) || failed=1
+  else
+    skip web "run npm ci in web/ first"
+  fi
+fi
+if [ "$failed" -ne 0 ]; then
+  echo "pre-commit: commit refused. Fix the problems above and stage the files again." >&2
+fi
+exit "$failed"

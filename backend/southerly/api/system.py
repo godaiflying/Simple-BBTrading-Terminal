@@ -185,7 +185,7 @@ def test_connection(connection_id: str) -> dict:
         with SessionLocal() as session:
             count = len(list(session.scalars(select(Account.id).where(Account.environment == "paper"))))
             beat = state.get(session, state.HEARTBEAT_KEY)
-        alive = bool(beat) and (now() - datetime.fromisoformat(beat["at"])).total_seconds() < 10
+        alive = beat is not None and (now() - datetime.fromisoformat(beat["at"])).total_seconds() < 10
         return {
             "ok": count > 0 and alive,
             "message": f"{count} paper account, order matching is {'running' if alive else 'not running'}",

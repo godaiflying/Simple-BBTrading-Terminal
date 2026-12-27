@@ -208,6 +208,46 @@ def test_cancel_and_amend(place, service, market):
         service.amend("paper", order.id, D(1), D("8150"), None, None)
 
 
+def test_a_stop_that_fires_first_leaves_a_late_close_nothing_to_do(place, service, market, monkeypatch):
+    place(attached_stop="8180")
+    late = []
+    monkeypatch.setattr(service.broker, "submit", lambda *args: late.append(args))
+    close = service.close("paper", position().id, new_id(), D(1))
+    monkeypatch.undo()
+    market.mids["SYN:AUX200"] = D(8170)
+    service.broker.match("paper")
+    assert position() is None
+    service.broker.submit(*late[0])
+    assert (get(close.id).status, get(close.id).reason_code) == ("rejected", "nothing_to_close")
+    assert position() is None  # it did not open a short
+    assert count(Fill) == 2
+
+
+def test_a_stop_cancels_the_exit_order_still_waiting(place, service, market):
+    place(attached_stop="8180")
+    exit_order = place(side="sell", order_type="limit", price="8300", reduce_only=True)
+    other = place(order_type="limit", price="8000")
+    # The waiting exit already covers the whole position, so a second close is refused.
+    close = service.close("paper", position().id, new_id(), D(1))
+    assert (get(close.id).status, get(close.id).reason_code) == ("rejected", "reduce_only")
+    market.mids["SYN:AUX200"] = D(8170)
+    service.broker.match("paper")
+    assert position() is None
+    assert (get(exit_order.id).status, get(exit_order.id).reason_code) == ("cancelled", "position_closed")
+    assert get(other.id).status == "working"
+
+
+def test_nothing_fills_while_the_feed_is_down(place, service, market):
+    order = place(order_type="limit", price="8190")
+    market.mids["SYN:AUX200"] = D(8100)
+    market.down = True
+    service.broker.match("paper")
+    assert get(order.id).status == "working"
+    market.down = False
+    service.broker.match("paper")
+    assert get(order.id).status == "filled"
+
+
 def test_filled_order_cannot_be_cancelled(place, service):
     with pytest.raises(OrderConflict):
         service.cancel("paper", place().id)

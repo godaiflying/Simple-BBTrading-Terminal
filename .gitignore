@@ -12,6 +12,7 @@ __pycache__/
 *.tsbuildinfo
 test-results/
 playwright-report/
+coverage/
 backups/
 .DS_Store
 # Assistant working files live in the parent folder, never in this repo.

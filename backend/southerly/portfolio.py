@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session
 
 from .clock import now, sydney_midnight
@@ -81,9 +81,9 @@ def value_position(position: Position, market: MarketData) -> PositionValue:
     )
 
 
-def _ledger_sum(session: Session, account_id: str, *conditions: object) -> Decimal:
+def _ledger_sum(session: Session, account_id: str, *conditions: ColumnElement[bool]) -> Decimal:
     query = select(func.coalesce(func.sum(LedgerEntry.amount), 0)).where(LedgerEntry.account_id == account_id)
-    return Decimal(session.scalar(query.where(*conditions)))
+    return Decimal(session.execute(query.where(*conditions)).scalar_one())
 
 
 def value_account(session: Session, account_id: str, market: MarketData) -> Valuation:
