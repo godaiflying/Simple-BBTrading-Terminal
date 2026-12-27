@@ -14,7 +14,7 @@ One row per feature. Reviewed on 27 December 2026.
 
 | Done | Partial | Planned | Blocked | Conditional | Off | Later | Total |
 |---|---|---|---|---|---|---|---|
-| 33 | 6 | 81 | 1 | 13 | 2 | 2 | 138 |
+| 35 | 6 | 81 | 1 | 13 | 2 | 2 | 140 |
 
 ## Trade screen
 
@@ -37,6 +37,8 @@ One row per feature. Reviewed on 27 December 2026.
 | Fill markers and order lines | Prompt | Trade | Fills, positions, working orders | None | 1 | Done | Buy, then see the entry line and marker |
 | Bid, ask, quote source, age and market status | Prompt; IG web platform | Trade | Fixture feed | None | 1 | Done | Freeze prices and the age turns to a warning |
 | Market hours and calendars | Prompt; Ceres `market_session.py` | Trade | Exchange calendars; IG market status | None | 2 | Planned | A closed market says so and blocks dealing |
+| Live Bitcoin, view only | Your request, 27 December 2026 | Trade | Coinbase Exchange stream and candles, `marketdata/coinbase.py` | No key. Coinbase's data terms not read: the page refused to load | 2 | Done | Open `bitcoin`: the price moves, its age stays near 0 s, and there is no way to order |
+| Nasdaq and Dow daily closes, view only | Your request, 27 December 2026 | Trade | FRED CSV, `marketdata/fred.py` | No key. FRED's terms restrict storing its data; held in memory only | 2 | Done | Open `nasdaq`: a line of closes with the date of the last one |
 | Live streaming prices | Prompt; IG `PRICE` stream | Trade | Lightstreamer | IG demo key. Not available for shares | 2 | Planned | Quote updates; a disconnect turns stale within 10 s and recovers |
 | Market depth | Ceres `depth-panel`, `routers/webull.py` | Trade | IG price ladder where configured; otherwise licensed exchange data | Exchange licence | 4 | Conditional | Shown only when the ladder has more than one tier |
 | Order flow and time and sales | Ceres `routers/tape.py`, `orderflow.py`, `footprint.py` | Trade | None chosen | Trade-level exchange licence | 4 | Conditional | Hidden until a licensed feed exists |

@@ -3,9 +3,10 @@
 import { type FormEvent, useState } from 'react'
 import { api, message } from '@/lib/api'
 import { ACCOUNT, useDrafts, useInstrument, useWrite } from '@/lib/data'
-import { price, shortId, when } from '@/lib/format'
+import { price, shortId, viewOnly, when } from '@/lib/format'
 import type { Draft } from '@/lib/types'
 import { useWorkspace } from '@/lib/workspace'
+import { ViewOnly } from './ticket'
 
 export function DraftPanel({ onReview }: { onReview: () => void }) {
   const { layout, requestTicket } = useWorkspace()
@@ -21,6 +22,8 @@ export function DraftPanel({ onReview }: { onReview: () => void }) {
     ['drafts'],
   )
   const mine = drafts.data?.filter((d) => d.instrument_id === layout.instrument_id) ?? []
+
+  if (viewOnly(layout.instrument_id)) return <ViewOnly id={layout.instrument_id} />
 
   function send(event: FormEvent) {
     event.preventDefault()

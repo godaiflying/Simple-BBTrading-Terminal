@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     # Orders stuck before broker confirmation for longer than this get reconciled.
     reconcile_after_s: float = 15.0
 
+    # View-only prices. No key needed; blank turns one off.
+    coinbase_rest_url: str = "https://api.exchange.coinbase.com"
+    coinbase_stream_url: str = "wss://ws-feed.exchange.coinbase.com"
+    fred_csv_url: str = "https://fred.stlouisfed.org/graph/fredgraph.csv"
+
     fred_api_key: str = ""
     ig_demo_api_key: str = ""
     ig_demo_identifier: str = ""

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '@/lib/api'
+import { useReferenceMarkets } from '@/lib/data'
 import type { Instrument } from '@/lib/types'
 import { useWorkspace } from '@/lib/workspace'
 import { PAGES } from './shell'
@@ -16,22 +17,33 @@ export function Search({ onClose }: { onClose: () => void }) {
   const [active, setActive] = useState(0)
   const results = useQuery({
     queryKey: ['search', text],
-    queryFn: () => api<Instrument[]>(`/instruments?q=${encodeURIComponent(text)}`),
+    queryFn: ({ signal }) =>
+      api<Instrument[]>(`/instruments?q=${encodeURIComponent(text)}`, 'GET', undefined, signal),
     placeholderData: (previous) => previous,
   })
 
   useEffect(() => dialog.current?.showModal(), [])
 
   const query = text.trim().toLowerCase()
+  const show = (id: string) => () => {
+    open(id)
+    router.push('/')
+  }
+  const real = useReferenceMarkets().filter((m) =>
+    `${m.id} ${m.name} ${m.asset_class} ${m.keywords}`.toLowerCase().includes(query),
+  )
   const options = [
     ...(results.data ?? []).map((i) => ({
       key: i.id,
       label: i.id,
       note: `${i.name}, ${i.product_type}, ${i.currency}`,
-      go: () => {
-        open(i.id)
-        router.push('/')
-      },
+      go: show(i.id),
+    })),
+    ...real.map((m) => ({
+      key: m.id,
+      label: m.id,
+      note: `${m.name}, real price, view only, ${m.currency}`,
+      go: show(m.id),
     })),
     ...PAGES.filter((p) => query && p.name.toLowerCase().includes(query)).map((p) => ({
       key: p.href,
@@ -87,7 +99,9 @@ export function Search({ onClose }: { onClose: () => void }) {
           </div>
         ))}
         {results.data && options.length === 0 && (
-          <p className="empty">Nothing matches “{text}”. Only the fictional SYN markets are loaded so far.</p>
+          <p className="empty">
+            Nothing matches “{text}”. Try bitcoin, nasdaq, dow or one of the fictional SYN markets.
+          </p>
         )}
       </div>
     </dialog>

@@ -22,7 +22,8 @@ cd "$(dirname "$0")/.."
 
 export WEB_PORT="${E2E_PORT:-3199}" POSTGRES_PASSWORD=southerly-local
 results="$PWD/web/test-results"
-compose=(docker compose -p southerly-e2e --env-file /dev/null)
+# Full paths: this script is in web/ by the time it cleans up.
+compose=(docker compose -f "$PWD/compose.yaml" -f "$PWD/compose.e2e.yaml" -p southerly-e2e --env-file /dev/null)
 cleanup() { "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1; }
 finish() {
   local status=$?

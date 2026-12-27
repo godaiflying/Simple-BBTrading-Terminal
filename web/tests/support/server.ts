@@ -5,6 +5,7 @@ export interface Call {
   path: string
   query: URLSearchParams
   body: any
+  signal: AbortSignal
 }
 class Failure {
   constructor(
@@ -31,6 +32,12 @@ const DEFAULTS: Record<string, Reply> = {
   'GET /quotes': ({ query }: Call) =>
     (query.get('ids') ?? '').split(',').map((id) => ({ ...data.quote, instrument_id: id })),
   'GET /bars': ({ query }: Call) => ({ bars: data.bars.slice(-Number(query.get('limit'))) }),
+  'GET /reference/markets': () => [data.bitcoin, data.nasdaq],
+  'GET /reference/quotes': ({ query }: Call) => {
+    const ids = (query.get('ids') ?? '').split(',')
+    return [data.bitcoinQuote, data.nasdaqQuote].filter((q) => ids.includes(q.instrument_id))
+  },
+  'GET /reference/bars': ({ query }: Call) => ({ bars: data.bars.slice(-Number(query.get('limit'))) }),
   'GET /layout': () => data.layout,
   'PUT /layout': ({ body }: Call) => body,
   'GET /status': () => data.status,
@@ -68,13 +75,14 @@ class FakeServer {
     return this.calls.filter((c) => `${c.method} ${c.path}` === route).map((c) => c.body)
   }
 
-  fetch = async (url: string, init: { method?: string; body?: string } = {}) => {
+  fetch = async (url: string, init: { method?: string; body?: string; signal: AbortSignal }) => {
     const { pathname, searchParams } = new URL(url, 'http://localhost')
     const call: Call = {
       method: init.method ?? 'GET',
       path: pathname.replace(/^\/api/, ''),
       query: searchParams,
       body: init.body === undefined ? undefined : JSON.parse(init.body),
+      signal: init.signal,
     }
     this.calls.push(call)
     const route = `${call.method} ${call.path}`
@@ -83,12 +91,15 @@ class FakeServer {
       return respond(404, { detail: 'No such route in this test' })
     }
     const reply = this.routes[route]
-    const answer = await (typeof reply === 'function' ? reply(call) : reply)
+    const answer = await Promise.race([typeof reply === 'function' ? reply(call) : reply, given(init.signal)])
     if (answer instanceof Failure) return respond(answer.status, answer.body)
     return answer === undefined ? respond(204, null) : respond(200, answer)
   }
 }
 
+/** Rejects when the caller gives up, as the browser's fetch does. */
+const given = (signal: AbortSignal) =>
+  new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
 const respond = (status: number, body: unknown) => ({
   status,
   ok: status < 400,

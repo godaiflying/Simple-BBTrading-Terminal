@@ -8,17 +8,30 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+/** Longer than the server spends on an outside source, so its own explanation arrives first. */
+const READ_MS = 10_000
+/** Generous, because giving up on a write leaves its outcome unknown. */
+const WRITE_MS = 30_000
+
+/** Rejects with something other than `ApiError` when no whole answer came. A write may still have happened. */
+export async function api<T>(
+  path: string,
+  method = 'GET',
+  body?: unknown,
+  abandoned?: AbortSignal,
+): Promise<T> {
+  const late = AbortSignal.timeout(method === 'GET' ? READ_MS : WRITE_MS)
   const response = await fetch(`/api${path}`, {
     method,
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: 'no-store',
+    signal: abandoned ? AbortSignal.any([abandoned, late]) : late,
   })
   if (response.status === 204) return undefined as T
-  const data = await response.json().catch(() => null)
-  if (!response.ok) throw new ApiError(response.status, describe(response.status, data))
-  return data as T
+  if (!response.ok)
+    throw new ApiError(response.status, describe(response.status, await response.json().catch(() => null)))
+  return response.json()
 }
 
 function describe(status: number, data: unknown): string {

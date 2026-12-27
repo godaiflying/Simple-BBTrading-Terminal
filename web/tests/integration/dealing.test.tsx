@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { Fills, OrderHistory, Positions, WorkingOrders } from '@/components/dealing'
 import { account, fill, order, position } from '../support/fixtures'
 import { show, workspace } from '../support/render'
@@ -42,6 +42,15 @@ test.each([
 ])('an empty table says what goes there', async (ui, text) => {
   await show(ui)
   expect(await screen.findByText(text)).toBeVisible()
+})
+
+test('with no positions, B is only offered where it opens a ticket', async () => {
+  await show(<Positions />)
+  expect(await screen.findByText(/Press B to start a buy ticket/)).toBeVisible()
+  act(() => workspace.open('REF:BTCUSD'))
+  expect(screen.getByText(/No open positions/)).toHaveTextContent(
+    'No open positions. To place a paper order, open one of the SYN markets.',
+  )
 })
 
 describe('positions', () => {

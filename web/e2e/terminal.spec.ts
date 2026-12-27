@@ -90,6 +90,54 @@ test('a lost response cannot place a second order', async ({ page }) => {
   ).toHaveText('0.1')
 })
 
+test('a browser that says it is offline stops no prices, and no order waits to send itself', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await openMarket(page, 'aux', 'AUX200')
+  // Only what the browser believes. The terminal's server is on this computer and still answers.
+  const say = (online: boolean) =>
+    page.evaluate((value) => {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => value })
+      window.dispatchEvent(new Event(value ? 'online' : 'offline'))
+    }, online)
+  let sent = 0
+  await page.route('**/api/accounts/paper/orders', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    sent++
+    await route.abort()
+  })
+  await ticket(page).getByRole('button', { name: 'Review buy order' }).click()
+  await say(false)
+  for (let i = 0; i < 3; i++) await page.waitForResponse('**/api/quotes?*')
+  await ticket(page).getByRole('button', { name: 'Place paper buy order' }).click()
+  await expect(ticket(page).getByRole('alert')).toContainText('may or may not')
+  await say(true)
+  await page.waitForTimeout(1000)
+  expect(sent).toBe(1)
+})
+
+for (const [query, heading, stale] of [
+  ['bitcoin', 'BTCUSD', /^Stale: Coinbase price, 1\ds old$/],
+  ['aux', 'AUX200', /^Stale: Synthetic fixture quote, 1\ds old$/],
+] as const) {
+  test(`when answers stop, ${heading} and the watchlist turn stale`, async ({ page }) => {
+    await page.goto('/')
+    await openMarket(page, query, heading)
+    const age = page.getByTestId('quote-age')
+    const listed = page
+      .getByRole('region', { name: 'Watchlist' })
+      .getByRole('button', { name: /Austral 200/ })
+    await expect(age).toHaveText(/, \ds old$/)
+    await expect(age).not.toHaveClass(/warn/)
+    await expect(listed.locator('.warn')).toHaveCount(0)
+    await page.route(/\/api\/(reference\/)?quotes\?/, () => {}) // asked, and never answered
+    await expect(age).toHaveText(stale, { timeout: 15_000 })
+    await expect(age).toHaveClass(/warn/)
+    await expect(listed.locator('.warn')).toHaveCount(1)
+  })
+}
+
 test('limit order: place, edit, cancel', async ({ page }) => {
   await page.goto('/')
   await openMarket(page, 'aux', 'AUX200')
@@ -203,6 +251,42 @@ test('drawings, timeframe and watchlist survive a reload', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'RSI 14' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'Remove last drawing' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Remove NOVA' })).toBeVisible()
+})
+
+test('real markets show live and end-of-day prices, and cannot be traded', async ({ page }) => {
+  await page.goto('/')
+  await openMarket(page, 'bitcoin', 'BTCUSD')
+  await expect(page.getByTestId('quote-age')).toHaveText(/^Live\. Coinbase price, \ds old$/)
+  await expect(page.getByRole('button', { name: /^(Buy|Sell)/ })).toHaveCount(0)
+  await expect(ticket(page)).toContainText('BTCUSD is view only')
+  await page.keyboard.press('b')
+  await expect(ticket(page).getByRole('button', { name: /Review/ })).toHaveCount(0)
+  await page.getByRole('button', { name: '4h', exact: true }).click()
+  await expect
+    .poll(async () => Number(await page.getByTestId('chart').getAttribute('data-bars')))
+    .toBeGreaterThanOrEqual(500)
+
+  const list = page.getByRole('region', { name: 'Watchlist' })
+  await list.getByRole('combobox', { name: 'Watchlist' }).selectOption('Real markets')
+  await list.getByRole('button', { name: /Dow Jones/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'DJIA' })).toBeVisible()
+  await expect(page.getByTestId('quote-age')).toContainText('End of day. S&P Dow Jones via FRED close of')
+  await expect(page.getByRole('button', { name: '1D', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: '4h', exact: true })).toBeDisabled()
+  await expect
+    .poll(async () => Number(await page.getByTestId('chart').getAttribute('data-bars')))
+    .toBeGreaterThan(300)
+
+  const refused = await page.evaluate(async () => {
+    const terms = { instrument_id: 'REF:DJIA', side: 'buy', size: '1' }
+    const body = JSON.stringify({ client_order_id: crypto.randomUUID(), terms })
+    const headers = { 'Content-Type': 'application/json' }
+    return (await fetch('/api/accounts/paper/orders', { method: 'POST', headers, body })).status
+  })
+  expect(refused).toBe(422)
+  // Back to a market that can be dealt on, for the tests that follow.
+  await openMarket(page, 'aux', 'AUX200')
+  await page.waitForTimeout(700)
 })
 
 test('alerts, limits and the order trace', async ({ page }) => {

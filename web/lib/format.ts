@@ -55,8 +55,14 @@ const barDate = new Intl.DateTimeFormat('en-AU', {
 /** Daily bars are UTC days, so they are labelled in UTC. */
 export const utcDate = (seconds: number) => barDate.format(new Date(seconds * 1000))
 
+const barDay = new Intl.DateTimeFormat('en-AU', { timeZone: 'UTC', day: 'numeric', month: 'short' })
+/** The same without the year, for narrow places. */
+export const utcDay = (iso: string) => barDay.format(new Date(iso))
+
 export const tone = (value: string | number) => (Number(value) > 0 ? 'up' : Number(value) < 0 ? 'down' : '')
-export const shortId = (id: string) => id.replace('SYN:', '')
+export const shortId = (id: string) => id.replace(/^(SYN|REF):/, '')
+/** Real markets that are for looking at only. The server refuses to deal on them too. */
+export const viewOnly = (id: string) => id.startsWith('REF:')
 export const words = (text: string) => text.replaceAll('_', ' ')
 
 /** Moves a decimal string by whole steps without floating-point residue. */

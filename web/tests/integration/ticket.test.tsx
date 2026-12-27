@@ -141,6 +141,26 @@ test('no answer: the only choice is to send the same order again', async () => {
   expect(second.client_order_id).toBe(first.client_order_id)
 })
 
+test('an order that takes too long may still exist, and keeps its id', async () => {
+  jest.useFakeTimers({ advanceTimers: true })
+  try {
+    server.on(SUBMIT, pending)
+    const { user } = await open()
+    await review(user)
+    await user.click(button('Place paper buy order'))
+    await act(() => jest.advanceTimersByTimeAsync(30_000))
+    expect(await screen.findByRole('alert')).toHaveTextContent('may or may not have been placed')
+    expect(server.sent(SUBMIT)).toHaveLength(1)
+    answer({ status: 'filled' })
+    await user.click(button('Check this order'))
+    expect(await screen.findByRole('status')).toHaveTextContent('Filled')
+    const [first, second] = server.sent(SUBMIT)
+    expect(second.client_order_id).toBe(first.client_order_id)
+  } finally {
+    jest.useRealTimers()
+  }
+})
+
 test('a server fault counts as no answer; a clear refusal does not', async () => {
   server.on(SUBMIT, refuse(500, 'Broken'))
   const { user } = await open()

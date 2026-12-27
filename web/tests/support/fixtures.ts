@@ -12,6 +12,8 @@ import type {
   Position,
   Preview,
   Quote,
+  ReferenceMarket,
+  ReferenceQuote,
   RiskLimits,
   Status,
   Strategy,
@@ -47,6 +49,55 @@ export const instruments: Instrument[] = [
     size_step: '1',
   }),
 ]
+
+export const bitcoin: ReferenceMarket = {
+  id: 'REF:BTCUSD',
+  name: 'Bitcoin',
+  asset_class: 'Crypto',
+  currency: 'USD',
+  source: 'Coinbase',
+  freshness: 'live',
+  timeframes: ['1m', '5m', '15m', '1h', '4h', '1D'],
+  has_volume: true,
+  decimals: 2,
+  tick: '0.01',
+  keywords: 'btc',
+}
+export const nasdaq: ReferenceMarket = {
+  ...bitcoin,
+  id: 'REF:NDX',
+  name: 'Nasdaq 100',
+  asset_class: 'Indices',
+  source: 'Nasdaq via FRED',
+  freshness: 'end_of_day',
+  timeframes: ['1D'],
+  has_volume: false,
+  keywords: 'tech',
+}
+export const bitcoinQuote: ReferenceQuote = {
+  instrument_id: 'REF:BTCUSD',
+  state: 'live',
+  message: null,
+  price: '49177.7',
+  bid: '49177.69',
+  ask: '49177.71',
+  as_of: '2026-01-05T00:00:00Z',
+  age_s: 0.4,
+  change_pct: -1.25,
+  change_since: '24 hours',
+}
+export const nasdaqQuote: ReferenceQuote = {
+  ...bitcoinQuote,
+  instrument_id: 'REF:NDX',
+  state: 'end_of_day',
+  price: '28003.51',
+  bid: null,
+  ask: null,
+  as_of: '2026-01-02T00:00:00Z',
+  age_s: 259200,
+  change_pct: 0.5,
+  change_since: 'previous close',
+}
 
 export const quote: Quote = {
   instrument_id: 'SYN:AUX200',

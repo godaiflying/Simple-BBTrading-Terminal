@@ -3,7 +3,7 @@
 import { type FormEvent, useState } from 'react'
 import { api, message } from '@/lib/api'
 import { useAlerts, useInstruments, useQuotes, useWrite } from '@/lib/data'
-import { price, shortId, when } from '@/lib/format'
+import { price, shortId, viewOnly, when } from '@/lib/format'
 import type { Alert } from '@/lib/types'
 import { useWorkspace } from '@/lib/workspace'
 
@@ -11,9 +11,11 @@ export default function Alerts() {
   const { layout } = useWorkspace()
   const instruments = useInstruments()
   const alerts = useAlerts()
-  const [market, setMarket] = useState(layout.instrument_id)
+  const [chosen, setMarket] = useState(viewOnly(layout.instrument_id) ? null : layout.instrument_id)
+  // Alerts watch the markets that can be dealt on, so a view-only chart starts on the first of those.
+  const market = chosen ?? instruments[0]?.id ?? ''
   const instrument = instruments.find((i) => i.id === market)
-  const quote = useQuotes([market]).data?.[market]
+  const quote = useQuotes(market ? [market] : []).data?.[market]
   const create = useWrite(
     (body: Pick<Alert, 'instrument_id' | 'condition' | 'level'>) => api<Alert>('/alerts', 'POST', body),
     ['alerts'],

@@ -32,6 +32,38 @@ export interface Quote {
   day_change_pct: number
 }
 
+/** Something the server sent, and when it arrived by this computer's clock. */
+export type Received<T> = T & { received_at: number }
+
+/** A real market that can be looked at but not dealt on. It has no dealing terms, so no ticket can use it. */
+export interface ReferenceMarket {
+  id: string
+  name: string
+  asset_class: string
+  currency: string
+  source: string
+  freshness: 'live' | 'end_of_day'
+  timeframes: Timeframe[]
+  has_volume: boolean
+  decimals: number
+  tick: string
+  keywords: string
+}
+
+/** Everything after `message` is null when `state` is unavailable. */
+export interface ReferenceQuote {
+  instrument_id: string
+  state: 'live' | 'end_of_day' | 'stale' | 'unavailable'
+  message: string | null
+  price: string | null
+  bid: string | null
+  ask: string | null
+  as_of: string | null
+  age_s: number | null
+  change_pct: number | null
+  change_since: string | null
+}
+
 export type BarRow = [
   time: number,
   open: number,

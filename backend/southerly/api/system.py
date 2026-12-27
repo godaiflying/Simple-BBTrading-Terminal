@@ -7,11 +7,13 @@ from sqlalchemy import select, text
 from .. import state
 from ..ai.providers import PROVIDERS, DraftRequest
 from ..audit import record
-from ..clock import now
+from ..clock import SYDNEY, now
 from ..config import settings
 from ..db import SessionLocal, transaction
 from ..instruments import CATALOGUE
+from ..marketdata.reference import REFERENCE
 from ..models import Account
+from .reference import read_quote, reference
 
 router = APIRouter(tags=["system"])
 
@@ -69,6 +71,19 @@ def _connections() -> list[dict]:
             "testable": False,
         }
 
+    def view_only(id_: str, name: str, powers: str, note: str, variables: str) -> dict:
+        on = any(reference.enabled(m) for m in REFERENCE.values() if m.feed == id_)
+        return {
+            "id": id_,
+            "name": name,
+            "group": "Market data",
+            "powers": powers,
+            "state": "ready" if on else "not_configured",
+            "note": note if on else "Turned off: its address is blank in the settings.",
+            "variables": variables,
+            "testable": on,
+        }
+
     fixture = {"state": "ready", "variables": "", "testable": True}
     return [
         {
@@ -79,12 +94,26 @@ def _connections() -> list[dict]:
             "note": "Fictional prices. Always open.",
             **fixture,
         },
+        view_only(
+            "coinbase",
+            "Coinbase",
+            "Live Bitcoin prices. View only",
+            "No key needed. Never prices an order.",
+            "COINBASE_REST_URL, COINBASE_STREAM_URL",
+        ),
+        view_only(
+            "fred",
+            "FRED index closes",
+            "Nasdaq and Dow Jones daily closes. View only",
+            "No key needed. One close a day, never prices an order.",
+            "FRED_CSV_URL",
+        ),
         later(
             "openbb", "OpenBB research data", "Market data", "Historical bars and yield curves", False, 2, ""
         ),
         later(
-            "fred",
-            "FRED",
+            "fred_series",
+            "FRED economic series",
             "Market data",
             "US economic series, through OpenBB",
             bool(s.fred_api_key),
@@ -190,6 +219,19 @@ def test_connection(connection_id: str) -> dict:
             "ok": count > 0 and alive,
             "message": f"{count} paper account, order matching is {'running' if alive else 'not running'}",
         }
+    views = [m for m in REFERENCE.values() if m.feed == connection_id]
+    if views:
+        answers = [read_quote(reference, m) for m in views]
+        good = [a for a in answers if a.state in ("live", "end_of_day")]
+        problem = next((a.message or "The last price is old" for a in answers if a not in good), None)
+        if problem:
+            return {"ok": False, "message": problem}
+        oldest = min(a.as_of for a in good if a.as_of)
+        if views[0].freshness == "live":
+            message = f"Last price at {oldest.astimezone(SYDNEY):%-d %b %Y %H:%M} Sydney time"
+        else:
+            message = f"{len(good)} up to date, oldest close {oldest:%-d %b %Y}"
+        return {"ok": True, "message": message}
     if connection_id in PROVIDERS:
         first = next(iter(CATALOGUE))
         quote = state.market.quote(first)

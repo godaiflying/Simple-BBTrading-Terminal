@@ -1,4 +1,17 @@
-import { clock, money, nudge, percent, price, shortId, tone, utcDate, when, words } from '@/lib/format'
+import {
+  clock,
+  money,
+  nudge,
+  percent,
+  price,
+  shortId,
+  tone,
+  utcDate,
+  utcDay,
+  viewOnly,
+  when,
+  words,
+} from '@/lib/format'
 
 test.each([
   ['1234.5', {}, 'A$1,234.50'],
@@ -27,11 +40,14 @@ test('times are shown in Sydney and daily bars in UTC', () => {
   expect(when('2026-01-05T14:30:15Z')).toMatch(/6 Jan.*01:30:15/)
   expect(clock(new Date('2026-01-05T14:30:15Z'))).toMatch(/Tue.*01:30:15.*AEDT/)
   expect(utcDate(Date.UTC(2026, 0, 5, 23) / 1000)).toMatch(/5 Jan 2026/)
+  expect(utcDay('2026-01-05T23:00:00Z')).toBe('5 Jan')
 })
 
 test('small text helpers', () => {
   expect([tone('1'), tone(-1), tone(0)]).toEqual(['up', 'down', ''])
   expect(shortId('SYN:GOLD')).toBe('GOLD')
+  expect(shortId('REF:NDX')).toBe('NDX')
+  expect([viewOnly('REF:NDX'), viewOnly('SYN:GOLD')]).toEqual([true, false])
   expect(words('daily_loss_limit')).toBe('daily loss limit')
 })
 

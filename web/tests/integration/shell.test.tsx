@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderToStaticMarkup } from 'react-dom/server'
 import RootLayout, { metadata } from '@/app/layout'
 import { Shell } from '@/components/shell'
+import { Ticket } from '@/components/ticket'
 import { useWorkspace } from '@/lib/workspace'
 import { account, alert, layout, status } from '../support/fixtures'
 import { navigation } from '../support/navigation'
@@ -71,7 +72,7 @@ test.each([
   [
     'prices are stale',
     { feed: { ...status.feed, ok: false, outage_since: '2026-01-05T00:00:00Z' } },
-    'Prices are stale',
+    'Paper prices are stale',
   ],
   ['matching has stopped', { worker: { ok: false, last_seen_s: null } }, 'Order matching stopped'],
 ])('warns when %s', async (_, change, text) => {
@@ -84,7 +85,7 @@ test('prices that stop block orders, and the bar says since when', async () => {
   const feed = { ...status.feed, ok: false }
   server.on('GET /status', { ...status, feed: { ...feed, outage_since: '2026-01-05T00:00:00Z' } })
   const first = await open()
-  expect(await screen.findByText(/Prices stopped updating at Mon.*11:00:00/)).toBeVisible()
+  expect(await screen.findByText(/Paper prices stopped updating at Mon.*11:00:00/)).toBeVisible()
   first.unmount()
   server.on('GET /status', { ...status, feed })
   await open()
@@ -95,6 +96,34 @@ test('warns when the server stops answering', async () => {
   server.on('GET /status', offline)
   await open()
   expect(await screen.findByText('Server not answering', {}, { timeout: 4000 })).toBeVisible()
+})
+
+test('the browser saying it is offline stops nothing, and no order waits to send itself', async () => {
+  const submit = 'POST /accounts/paper/orders'
+  server.on(submit, offline)
+  const user = userEvent.setup()
+  render(
+    <Shell>
+      <Ticket />
+    </Shell>,
+  )
+  await user.click(await screen.findByRole('button', { name: 'Review buy order' }))
+  const place = screen.getByRole('button', { name: 'Place paper buy order' })
+  await waitFor(() => expect(place).toBeEnabled())
+  jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  act(() => void window.dispatchEvent(new Event('offline')))
+  try {
+    const polls = () => server.calls.filter((c) => c.path === '/quotes').length
+    const before = polls()
+    await waitFor(() => expect(polls()).toBeGreaterThan(before + 1), { timeout: 3500 })
+    await user.click(place)
+    expect(await screen.findByRole('alert')).toHaveTextContent('may or may not have been placed')
+  } finally {
+    jest.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    await act(async () => void window.dispatchEvent(new Event('online')))
+  }
+  await act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(server.sent(submit)).toHaveLength(1)
 })
 
 describe('keys', () => {

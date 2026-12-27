@@ -79,4 +79,27 @@ forbidden_modules = ["southerly.execution"]
 name = "Execution cannot reach a concrete price provider"
 type = "forbidden"
 source_modules = ["southerly.execution"]
-forbidden_modules = ["southerly.marketdata.synthetic", "southerly.state"]
+forbidden_modules = [
+  "southerly.marketdata.coinbase",
+  "southerly.marketdata.fred",
+  "southerly.marketdata.reference",
+  "southerly.marketdata.synthetic",
+  "southerly.state",
+]
+
+# Real prices from outside are for looking at. Nothing that deals, values, drafts or tests may see one.
+[[tool.importlinter.contracts]]
+name = "Only the API can read view-only prices"
+type = "forbidden"
+source_modules = [
+  "southerly.ai",
+  "southerly.backtest",
+  "southerly.portfolio",
+  "southerly.state",
+  "southerly.worker",
+]
+forbidden_modules = [
+  "southerly.marketdata.coinbase",
+  "southerly.marketdata.fred",
+  "southerly.marketdata.reference",
+]

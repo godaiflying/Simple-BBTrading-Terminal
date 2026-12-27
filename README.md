@@ -2,7 +2,7 @@
 
 A single-user trading terminal that runs on your own computer. Research markets, trade a paper account, and backtest strategies. IG Australia, real research data and hosted AI models come in later phases.
 
-**Where it is now: Phase 1.** Everything runs without keys, on fictional markets (all named `SYN:`) and simulated money. There is no code in this version that can send an order to a broker.
+**Where it is now: Phase 2 has started.** Everything runs without keys. You trade fictional markets (all named `SYN:`) with simulated money, and can look at live Bitcoin and the daily closes of the Nasdaq and Dow Jones (named `REF:`, view only). There is no code in this version that can send an order to a broker.
 
 ## Start
 
@@ -35,6 +35,8 @@ No `.env` file is needed. To change the port or, later, add keys, copy `.env.exa
 6. Press `5` for Connections and **Freeze prices**. After 10 seconds orders are refused. **Restore prices** brings them back.
 7. Press `2` for Portfolio. **Trace** on any order shows each step it went through.
 
+8. Press `/`, type `bitcoin`, press Enter for a live chart. The **Real markets** watchlist also has the Nasdaq 100, Nasdaq Composite and Dow Jones. These need an internet connection and cannot be traded.
+
 Keys: `/` or `Cmd+K` find, `1`–`5` screens, `B` buy ticket, `S` sell ticket. No key places an order by itself.
 
 ## Test
@@ -47,7 +49,7 @@ Keys: `/` or `Cmd+K` find, `1`–`5` screens, `B` buy ticket, `S` sell ticket. N
 | `npm test` in `web/` | Jest only, in seconds. Same 98% floor, and every function must be tested | Node 22 |
 | `scripts/lint-workflows.sh` | GitHub workflows, shell scripts and the git hook | Docker |
 
-None of these touches your own paper account: the test scripts use their own databases and remove them afterwards.
+None of these touches your own paper account: the test scripts use their own databases and remove them afterwards. None calls a real price source either: `backend/tests/fake_feeds.py` stands in for them.
 
 ### Every function gets a test
 

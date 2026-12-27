@@ -1,14 +1,32 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from ..execution.service import OrderConflict
 from ..marketdata.base import FeedUnavailable
-from . import lab, market, research, system, trading
+from . import lab, market, reference, research, system, trading
 from .security import guard
 
-app = FastAPI(title="Southerly", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """The view-only feeds run while the API does."""
+    reference.reference.start()
+    yield
+    reference.reference.stop()
+
+
+app = FastAPI(
+    title="Southerly",
+    version="0.1.0",
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
+    lifespan=lifespan,
+)
 app.middleware("http")(guard)
-for module in (system, market, trading, research, lab):
+for module in (system, market, reference, trading, research, lab):
     app.include_router(module.router, prefix="/api")
 
 
