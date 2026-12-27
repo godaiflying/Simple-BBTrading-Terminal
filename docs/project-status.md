@@ -31,15 +31,17 @@ All on 27 December 2026, on an Apple silicon Mac with Docker 27.5.1.
 
 | Check | Result |
 |---|---|
-| `scripts/test.sh` | 107 backend tests passed with 92% coverage. Lint, format, types and import rules passed |
-| `scripts/e2e.sh` | 14 browser tests, lint and type check passed |
-| `scripts/lint-workflows.sh` | Passed. **The workflows have not run on GitHub yet** |
-| Bad change made on purpose | Refused as it should be: wrong type, a model importing execution, execution importing a price provider, a model change without a migration, low coverage, and a badly formatted commit |
+| `scripts/test.sh` | 167 backend tests passed with 99% coverage, and every function is run by a test. Lint, format, types and import rules passed |
+| `scripts/e2e.sh` | 162 Jest tests passed (99.7% of statements, 98.5% of branches, every function). 14 browser tests, lint and type check passed. 47 endpoint checks up, 0 down |
+| `scripts/lint-workflows.sh` | Passed. The workflows also passed on GitHub on pull requests 1 to 3. **The Jest and endpoint checks have not run there yet** |
+| Bad change made on purpose | Refused as it should be: wrong type, a model importing execution, execution importing a price provider, a model change without a migration, low coverage, a function with no test (web and Python), and a badly formatted commit |
+| 14 functions broken on purpose, 7 web and 7 Python | Tests failed for every one |
+| Worker, API, database and web server stopped in turn | `scripts/check-endpoints.sh` reported each one. Recovery was seen for the worker, API and database |
 | Clean copy started with the one README command | Started and traded. Images were already partly cached, so a first start will be slower |
 | Backup, new order, restore | The new order was gone and the earlier ones were intact |
 | Safety code removed on purpose | Tests failed as they should when the account lock, pending-order counting, resend guard, look-ahead guard or origin check was broken |
 | Worker stopped | The header changed to "Order matching stopped" |
-| `npm audit` (runtime packages), `pip-audit` | No known vulnerabilities |
+| `npm audit` (runtime packages), `pip-audit` | No known vulnerabilities. Jest 30.5 brings in a `glob` with moderate advisories. It is a test tool and not in the app |
 
 Not checked: Windows, Linux or Intel machines; Safari and Firefox; screen readers; days of continuous running. No IG, FRED or hosted-model call was made. OpenBB was tried in a scratch environment only and is not part of the app yet.
 
@@ -56,6 +58,7 @@ Not checked: Windows, Linux or Intel machines; Safari and Firefox; screen reader
 | Browser polls once a second | Enough for a local fixture. Streaming comes with real quotes |
 | No Automation screen yet | Nothing would run behind it. Phase 3 |
 | Checks run on GitHub for every pull request, and there is no delivery step | The app has no server to deploy to and must stay on this computer. Needs the settings in the README |
+| Every function is tested, and coverage stays at 98% or more | You asked for it. The rule is in the README and the checks enforce it |
 | Strategy code is read-only | Your code must not run until it can be isolated. Phase 3 |
 
 ## Assumptions to correct if wrong

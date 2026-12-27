@@ -41,16 +41,47 @@ Keys: `/` or `Cmd+K` find, `1`–`5` screens, `B` buy ticket, `S` sell ticket. N
 
 | Command | What it runs | Needs |
 |---|---|---|
-| `scripts/test.sh` | Python lint, format, types and import rules, then backend tests on real Postgres with a coverage floor | Docker |
-| `scripts/test.sh tests/test_orders.py` | The same checks with one test file, no coverage floor | Docker |
-| `scripts/e2e.sh` | Web lint, type check, and the browser tests against a throwaway copy of the app | Docker, Node 22, Google Chrome |
+| `scripts/test.sh` | Python lint, format, types and import rules, then backend tests on real Postgres. Fails below 98% coverage or if any function has no test | Docker |
+| `scripts/test.sh tests/test_orders.py` | The same checks with one test file, no coverage check | Docker |
+| `scripts/e2e.sh` | Web lint, type check and Jest, then browser tests and an endpoint check against a throwaway copy of the app | Docker, Node 22, Google Chrome |
+| `npm test` in `web/` | Jest only, in seconds. Same 98% floor, and every function must be tested | Node 22 |
 | `scripts/lint-workflows.sh` | GitHub workflows, shell scripts and the git hook | Docker |
 
 None of these touches your own paper account: the test scripts use their own databases and remove them afterwards.
 
+### Every function gets a test
+
+This is a rule for all new code, checked on every pull request:
+
+- **Each function has its own tests**, for what it returns and how it refuses. Jest for `web/`, pytest for `backend/`.
+- **Functions that work together are tested together**, with only the network, the clock and the canvas faked. Backend tests use real Postgres.
+- **Each endpoint is tested** for a good answer and for each refusal, and is listed in `web/monitor/check.ts`.
+- **Coverage stays at 98% or more, and no function is left out.** Do not lower the floor or exclude a file to pass. Write the test.
+
+| Tests | Where |
+|---|---|
+| Web functions, alone and together | `web/tests/unit/`, `web/tests/integration/` |
+| Python functions, order rules, worker | `backend/tests/` |
+| Every API endpoint | `backend/tests/test_endpoints.py` |
+| Whole app in a browser | `web/e2e/` |
+
+## Is it up?
+
+`scripts/check-endpoints.sh` checks every screen, every API endpoint and the background worker, and exits with an error if anything is down. It needs Node 22.18 or later.
+
+| To | Run |
+|---|---|
+| Check once | `scripts/check-endpoints.sh` |
+| Keep checking, with a Mac notification on each change | `scripts/check-endpoints.sh --watch` |
+| Check another address every 60 seconds | `scripts/check-endpoints.sh http://localhost:3199 --watch 60` |
+
+It never places an order or changes anything. Endpoints that write are only asked whether they exist, so it cannot tell if a write would fail. It runs only while you leave it running, on a computer that is awake.
+
+## Before each commit and on GitHub
+
 **Before each commit.** Run `git config core.hooksPath .githooks` once per computer. Lint and format then run on what you are committing. If Docker or `web/node_modules` is missing you get a warning and the commit goes through, because GitHub checks it again.
 
-**On GitHub.** Every pull request runs the three scripts above as `Backend`, `Web and browser` and `Workflows`. A weekly audit looks for known vulnerabilities, and Dependabot proposes updates monthly. These settings live on GitHub, not in the code:
+**On GitHub.** Every pull request runs `scripts/test.sh`, `scripts/e2e.sh` and `scripts/lint-workflows.sh` as `Backend`, `Web and browser` and `Workflows`. A weekly audit looks for known vulnerabilities, and Dependabot proposes updates monthly. These settings live on GitHub, not in the code:
 
 1. Settings → Advanced Security: CodeQL default setup, Dependabot alerts, secret scanning and push protection on.
 2. Settings → Rules: a ruleset for `main` that requires a pull request (0 approvals), the three checks above and CodeQL results, and blocks force pushes and deletion.
@@ -67,7 +98,7 @@ Renaming a job in `ci.yml` means updating the ruleset too, or pull requests wait
 | [docs/api-setup.md](docs/api-setup.md) | Each integration: who issues the key, where it goes, how to test it |
 | [docs/ig-api-map.md](docs/ig-api-map.md) | IG endpoints and streams mapped to planned adapter methods |
 | `backend/southerly/` | Python: `execution/` orders and risk, `marketdata/`, `backtest/`, `ai/`, `api/`, `worker.py` |
-| `web/` | Next.js: `app/` screens, `components/`, `lib/` |
+| `web/` | Next.js: `app/` screens, `components/`, `lib/`. `monitor/` is the endpoint checker |
 
 ## Safety
 

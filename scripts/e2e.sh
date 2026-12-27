@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Web lint, type check and Jest tests, then browser tests against a throwaway copy of the whole app, on its
-# own port and database. Your own paper account is never touched. Needs Docker, Node 22 and Google Chrome.
+# Web lint, type check and Jest tests, then browser tests and an endpoint check against a throwaway copy
+# of the whole app, on its own port and database. Your own paper account is never touched. Needs Docker,
+# Node 22 and Google Chrome.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -40,3 +41,5 @@ trap finish EXIT
 "${compose[@]}" up -d --wait
 cd web
 E2E_PORT="$WEB_PORT" npx playwright test "$@"
+# Last, so there is a finished backtest to read. Also fails if a new endpoint is not on the checker's list.
+../scripts/check-endpoints.sh "http://localhost:$WEB_PORT"

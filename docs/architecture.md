@@ -28,6 +28,8 @@ Only `web` is reachable from the computer, and only on loopback. Postgres and th
 
 Who may import whom is enforced by the import rules in `backend/pyproject.toml`: models cannot reach keys, account data or execution, and execution cannot reach a concrete price provider. Add each new provider to that list.
 
+Add each new endpoint to `web/monitor/check.ts`. The checker compares its list with the API's own, so `scripts/e2e.sh` fails when one is missing.
+
 ## The life of an order
 
 ```mermaid
