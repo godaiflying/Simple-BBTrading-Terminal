@@ -3,7 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useState } from 'react'
 import { api } from '@/lib/api'
 import { useAccount, useAlerts, useInstrument, useStatus, useWrite } from '@/lib/data'
 import { clock, money, price, shortId, tone } from '@/lib/format'
@@ -61,7 +61,8 @@ function Frame({ children }: { children: ReactNode }) {
   const { requestTicket } = useWorkspace()
   const [searching, setSearching] = useState(false)
 
-  useEffect(() => {
+  // Layout effect: keys must work as soon as the screen shows. A plain effect attaches slightly later.
+  useLayoutEffect(() => {
     function onKey(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()

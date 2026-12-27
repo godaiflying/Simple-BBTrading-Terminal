@@ -54,6 +54,19 @@ test('search, chart, buy, see the position, close it', async ({ page }) => {
   await expect(page.getByRole('table', { name: 'Fills' }).getByRole('row')).toHaveCount(4)
 })
 
+test('a key pressed the moment the screen appears is not lost', async ({ page }) => {
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('main')) return
+      observer.disconnect()
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }))
+    })
+    observer.observe(document, { childList: true, subtree: true })
+  })
+  await page.goto('/')
+  await expect(page.getByRole('dialog', { name: 'Find a market' })).toBeVisible()
+})
+
 test('a lost response cannot place a second order', async ({ page }) => {
   await page.goto('/')
   await openMarket(page, 'aux', 'AUX200')
