@@ -12,6 +12,7 @@ from ..config import settings
 from ..db import SessionLocal, transaction
 from ..instruments import CATALOGUE, search
 from ..marketdata.base import TIMEFRAMES
+from ..marketdata.reference import REFERENCE
 from ..models import Watchlist
 from .schemas import InstrumentOut, QuoteOut, WatchlistOut
 
@@ -20,9 +21,17 @@ LAYOUT_KEY = "layout"
 
 
 def known(instrument_id: str) -> str:
+    """A market that can be dealt on. Orders, alerts and drafts all pass through here."""
+    if instrument_id in REFERENCE:
+        raise HTTPException(422, f"{REFERENCE[instrument_id].name} is view only and cannot be used here")
     if instrument_id not in CATALOGUE:
         raise HTTPException(404, f"Unknown instrument {instrument_id}")
     return instrument_id
+
+
+def viewable(instrument_id: str) -> str:
+    """A market that can be put on a chart or a watchlist."""
+    return instrument_id if instrument_id in REFERENCE else known(instrument_id)
 
 
 @router.get("/instruments")
@@ -90,7 +99,7 @@ def create_watchlist(body: WatchlistBody) -> WatchlistOut:
         row = Watchlist(
             name=body.name,
             rank=max(ranks, default=0) + 1,
-            instruments=[known(i) for i in dict.fromkeys(body.instruments)],
+            instruments=[viewable(i) for i in dict.fromkeys(body.instruments)],
         )
         session.add(row)
         session.flush()
@@ -104,7 +113,7 @@ def update_watchlist(watchlist_id: str, body: WatchlistBody) -> WatchlistOut:
         if row is None:
             raise HTTPException(404, "That watchlist no longer exists")
         row.name = body.name
-        row.instruments = [known(i) for i in dict.fromkeys(body.instruments)]
+        row.instruments = [viewable(i) for i in dict.fromkeys(body.instruments)]
         session.flush()
         return WatchlistOut.model_validate(row)
 
@@ -142,7 +151,7 @@ def get_layout() -> dict[str, Any]:
 
 @router.put("/layout")
 def put_layout(body: Layout) -> dict[str, Any]:
-    known(body.instrument_id)
+    viewable(body.instrument_id)
     if body.timeframe not in TIMEFRAMES:
         raise HTTPException(422, "Unknown timeframe")
     value = body.model_dump(mode="json")

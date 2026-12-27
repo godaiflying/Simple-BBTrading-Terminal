@@ -3,7 +3,20 @@ import { ChartPanel } from '@/components/chart'
 import { EquityChart } from '@/components/equity'
 import type { Drawing } from '@/lib/types'
 import { chart, charts, type FakeSeries } from '../support/charts'
-import { account, backtest, bars, fill, layout, order, position, quote, START } from '../support/fixtures'
+import {
+  account,
+  backtest,
+  bars,
+  bitcoin,
+  fill,
+  instruments,
+  layout,
+  order,
+  position,
+  quote,
+  START,
+  status,
+} from '../support/fixtures'
 import { show, workspace } from '../support/render'
 import { offline, pending, refuse, server } from '../support/server'
 
@@ -35,10 +48,31 @@ test('draws the bars, the quote and the latest bar in words', async () => {
   expect(screen.getByText(/C 8,590\.0/)).toBeVisible()
 })
 
-test('a market that is not known yet leaves an empty panel', async () => {
-  server.on('GET /instruments', pending)
-  await show(<ChartPanel />)
-  expect(screen.queryByRole('heading')).toBeNull()
+test.each([
+  ['SYN:AUX200', 'GET /instruments'],
+  ['REF:BTCUSD', 'GET /reference/markets'],
+])('while %s is not known the panel says why, and it recovers by itself', async (instrument_id, route) => {
+  jest.useFakeTimers({ advanceTimers: true })
+  try {
+    const known = [...instruments, bitcoin]
+    server.on('GET /layout', { ...layout, instrument_id })
+    server.on(route, pending)
+    const first = await show(<ChartPanel />)
+    expect(screen.getByText('Loading chart')).toBeVisible()
+    first.unmount()
+    server.on(route, refuse(503, 'Starting'))
+    await show(<ChartPanel />)
+    const trouble = 'Could not load the list of markets. Trying again.'
+    expect(await screen.findByText(trouble)).toBeVisible()
+    server.on(route, pending)
+    await act(() => jest.advanceTimersByTimeAsync(3000))
+    expect(screen.getByText(trouble)).toBeVisible()
+    server.on(route, known)
+    await act(() => jest.advanceTimersByTimeAsync(13_000))
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(instrument_id.slice(4))
+  } finally {
+    jest.useRealTimers()
+  }
 })
 
 test('the price buttons start a ticket on that side', async () => {
@@ -53,6 +87,53 @@ test('stale prices are labelled', async () => {
   server.on('GET /quotes', [{ ...quote, stale: true, age_s: 31 }])
   await open()
   expect(await screen.findByText(/Stale: Synthetic fixture quote, 31s old/)).toHaveClass('warn')
+})
+
+describe('when answers stop', () => {
+  beforeEach(() => void jest.useFakeTimers({ advanceTimers: true }))
+  afterEach(() => void jest.useRealTimers())
+  const pass = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms))
+
+  test.each([
+    ['SYN:AUX200', 'GET /quotes', 'Market open. Synthetic fixture quote,', 'Stale: Synthetic fixture quote,'],
+    ['REF:BTCUSD', 'GET /reference/quotes', 'Live. Coinbase price,', 'Stale: Coinbase price,'],
+  ])('the age of %s keeps growing until it is stale', async (instrument_id, route, fresh, stale) => {
+    await open({ instrument_id })
+    const age = await screen.findByTestId('quote-age')
+    expect(age).toHaveTextContent(`${fresh} 0s old`)
+    server.on(route, pending)
+    await pass(5000)
+    expect(age).toHaveTextContent(new RegExp(`${fresh} [456]s old`))
+    expect(age).not.toHaveClass('warn')
+    await pass(5500)
+    expect(age).toHaveTextContent(new RegExp(`${stale} 1[01]s old`))
+    expect(age).toHaveClass('warn')
+  })
+
+  test('the limit is the one the server uses', async () => {
+    server.on('GET /status', { ...status, feed: { ...status.feed, max_age_s: 4 } })
+    await open()
+    const age = await screen.findByTestId('quote-age')
+    server.on('GET /quotes', pending)
+    await pass(6000)
+    expect(age).toHaveTextContent(/Stale: Synthetic fixture quote, [567]s old/)
+  })
+})
+
+test('leaving a bar size stops its requests', async () => {
+  const { user } = await open()
+  await loaded()
+  server.on('GET /bars', pending)
+  void chart().fire('range', { from: 0 })
+  await waitFor(() => expect(server.calls.at(-1)?.query.get('limit')).toBe('3'), { timeout: 2500 })
+  await user.click(button('4h'))
+  await user.click(button('1D'))
+  const bar = (test: (q: URLSearchParams) => boolean) =>
+    server.calls.filter((c) => c.path === '/bars' && test(c.query)).at(-1)?.signal.aborted
+  await waitFor(() => expect(bar((q) => q.get('tf') === '4h')).toBe(true))
+  expect(bar((q) => q.has('before'))).toBe(true)
+  expect(bar((q) => q.get('limit') === '3')).toBe(true)
+  expect(bar((q) => q.get('tf') === '1D')).toBe(false)
 })
 
 test('a new bar is joined to the end and a changed one replaced', async () => {

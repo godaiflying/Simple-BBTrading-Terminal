@@ -3,7 +3,7 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { ApiError, message } from '@/lib/api'
 import { DEALING, submitOrder, useInstrument, usePreview, useQuotes, useWrite } from '@/lib/data'
-import { money, nudge, price, shortId, words } from '@/lib/format'
+import { money, nudge, price, shortId, viewOnly, words } from '@/lib/format'
 import type { Instrument, Order, OrderTerms, OrderType, Preview, Quote, Side } from '@/lib/types'
 import { useWorkspace } from '@/lib/workspace'
 
@@ -17,10 +17,21 @@ interface Review {
 /** A decimal the server will accept, or null. Keeps the typed text; never rounds. */
 const decimal = (text: string) => (/^\d+(\.\d+)?$/.test(text.trim()) && Number(text) > 0 ? text.trim() : null)
 
+/** Shown where an order would start, on a market that has only outside prices. */
+export function ViewOnly({ id }: { id: string }) {
+  return (
+    <p className="empty">
+      {shortId(id)} is view only. Its real prices are for research and cannot be traded on. To place a paper
+      order, open one of the SYN markets.
+    </p>
+  )
+}
+
 export function Ticket() {
   const { layout, ticket } = useWorkspace()
   const instrument = useInstrument(layout.instrument_id)
   const quote = useQuotes([layout.instrument_id]).data?.[layout.instrument_id]
+  if (viewOnly(layout.instrument_id)) return <ViewOnly id={layout.instrument_id} />
   if (!instrument || !quote) return <p className="empty">Loading prices</p>
   // A new market or a new request starts a clean ticket. Nothing typed for one market can leak to another.
   return <Form key={`${instrument.id} ${ticket.key}`} instrument={instrument} quote={quote} />

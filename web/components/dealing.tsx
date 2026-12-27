@@ -14,7 +14,7 @@ import {
   useOrders,
   useWrite,
 } from '@/lib/data'
-import { money, price, shortId, tone, when, words } from '@/lib/format'
+import { money, price, shortId, tone, viewOnly, when, words } from '@/lib/format'
 import type { Order, Position } from '@/lib/types'
 import { useWorkspace } from '@/lib/workspace'
 
@@ -59,6 +59,7 @@ function Market({ id }: { id: string }) {
 }
 
 export function Positions() {
+  const { layout } = useWorkspace()
   const { data } = useAccount()
   const decimals = useDecimals()
   const [closing, setClosing] = useState<Position | null>(null)
@@ -67,7 +68,12 @@ export function Positions() {
   return (
     <>
       {data.positions.length === 0 ? (
-        <p className="empty">No open positions. Press B to start a buy ticket or S for a sell.</p>
+        <p className="empty">
+          No open positions.{' '}
+          {viewOnly(layout.instrument_id)
+            ? 'To place a paper order, open one of the SYN markets.'
+            : 'Press B to start a buy ticket or S for a sell.'}
+        </p>
       ) : (
         <table aria-label="Open positions">
           <thead>

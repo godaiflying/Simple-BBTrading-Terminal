@@ -12,6 +12,8 @@ _base = make_url(
 )
 _url = _base.set(database="southerly_test")
 os.environ["DATABASE_URL"] = _url.render_as_string(hide_password=False)
+# No test may reach a real price source. Tests that need one use tests/fake_feeds.py.
+os.environ.update(COINBASE_REST_URL="", COINBASE_STREAM_URL="", FRED_CSV_URL="")
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402

@@ -1,7 +1,9 @@
 'use client'
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useReducer } from 'react'
 import { api } from './api'
+import { viewOnly } from './format'
 import type {
   Account,
   Alert,
@@ -15,6 +17,9 @@ import type {
   OrderTerms,
   Preview,
   Quote,
+  Received,
+  ReferenceMarket,
+  ReferenceQuote,
   Status,
   Strategy,
   Watchlist,
@@ -25,26 +30,66 @@ export const ACCOUNT = 'paper'
 const base = `/accounts/${ACCOUNT}`
 const LIVE = 1000
 
-export function useInstruments() {
-  const query = useQuery({
+const useInstrumentList = () =>
+  useQuery({
     queryKey: ['instruments'],
     queryFn: () => api<Instrument[]>('/instruments'),
     staleTime: Number.POSITIVE_INFINITY,
   })
-  return query.data ?? []
-}
+export const useInstruments = () => useInstrumentList().data ?? []
 
 export function useInstrument(id: string) {
   return useInstruments().find((i) => i.id === id)
 }
 
+const useReferenceList = () =>
+  useQuery({
+    queryKey: ['reference-markets'],
+    queryFn: () => api<ReferenceMarket[]>('/reference/markets'),
+    staleTime: Number.POSITIVE_INFINITY,
+  })
+export const useReferenceMarkets = () => useReferenceList().data ?? []
+
+/** True when a first answer has failed to come, including while it is being asked for again. */
+export const neverCame = (query: { data: unknown; errorUpdateCount: number }) =>
+  query.data === undefined && query.errorUpdateCount > 0
+
+/** Whether the list that would describe this market could not be loaded. */
+export function useListFailed(id: string) {
+  const [paper, real] = [useInstrumentList(), useReferenceList()]
+  return neverCame(viewOnly(id) ? real : paper)
+}
+
+const listed = (ids: string[], keep: (id: string) => boolean) =>
+  [...new Set(ids.filter(keep))].sort().join(',')
+
+/** Each price is marked with its own arrival. A query's `dataUpdatedAt` is 0 while it shows kept prices. */
+function byMarket<T extends { instrument_id: string }>(quotes: T[]): Record<string, Received<T>> {
+  const received_at = Date.now()
+  return Object.fromEntries(quotes.map((q) => [q.instrument_id, { ...q, received_at }]))
+}
+
+/** Prices that can be dealt on. View-only markets are left out: they have none. */
 export function useQuotes(ids: string[]) {
-  const key = [...new Set(ids)].sort().join(',')
+  const key = listed(ids, (id) => !viewOnly(id))
   return useQuery({
     queryKey: ['quotes', key],
-    queryFn: async () => {
-      const quotes = await api<Quote[]>(`/quotes?ids=${encodeURIComponent(key)}`)
-      return Object.fromEntries(quotes.map((q) => [q.instrument_id, q])) as Record<string, Quote>
+    queryFn: async ({ signal }) =>
+      byMarket(await api<Quote[]>(`/quotes?ids=${encodeURIComponent(key)}`, 'GET', undefined, signal)),
+    enabled: key !== '',
+    refetchInterval: LIVE,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** Prices of view-only markets. The other markets are left out. */
+export function useReferenceQuotes(ids: string[]) {
+  const key = listed(ids, viewOnly)
+  return useQuery({
+    queryKey: ['reference-quotes', key],
+    queryFn: async ({ signal }) => {
+      const path = `/reference/quotes?ids=${encodeURIComponent(key)}`
+      return byMarket(await api<ReferenceQuote[]>(path, 'GET', undefined, signal))
     },
     enabled: key !== '',
     refetchInterval: LIVE,
@@ -54,6 +99,24 @@ export function useQuotes(ids: string[]) {
 
 export const useStatus = () =>
   useQuery({ queryKey: ['status'], queryFn: () => api<Status>('/status'), refetchInterval: 2000 })
+
+/**
+ * Works out how old a price is now, and whether that is over the server's limit. The server's figure is
+ * only true when it arrives, so this adds the time since and looks again every second, answers or not.
+ */
+export function useAge() {
+  const limit = useStatus().data?.feed.max_age_s ?? 10
+  const [, look] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => {
+    const timer = setInterval(look, 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return (quote: Received<{ age_s: number | null }>) => {
+    const seconds = (quote.age_s ?? 0) + Math.max(0, Date.now() - quote.received_at) / 1000
+    return { seconds, old: seconds > limit }
+  }
+}
+
 export const useAccount = () =>
   useQuery({ queryKey: ['account'], queryFn: () => api<Account>(base), refetchInterval: LIVE })
 export const useOrders = () =>

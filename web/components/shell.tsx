@@ -1,10 +1,11 @@
 'use client'
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { type ReactNode, useEffect, useLayoutEffect, useState } from 'react'
 import { api } from '@/lib/api'
+import { newClient } from '@/lib/client'
 import { useAccount, useAlerts, useInstrument, useStatus, useWrite } from '@/lib/data'
 import { clock, money, price, shortId, tone } from '@/lib/format'
 import type { Alert, Environment } from '@/lib/types'
@@ -26,9 +27,7 @@ const ENVIRONMENT: Record<Environment, string> = {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const [client] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true } } }),
-  )
+  const [client] = useState(() => newClient())
   return (
     <QueryClientProvider client={client}>
       <WorkspaceProvider fallback={<Starting />}>
@@ -111,8 +110,8 @@ function Frame({ children }: { children: ReactNode }) {
       <TriggeredAlerts />
       {status.data && !status.data.feed.ok && (
         <div className="alert-bar bad" role="status">
-          Prices stopped updating at {clock(new Date(status.data.feed.outage_since ?? 0))}. New orders are
-          blocked until they resume.
+          Paper prices stopped updating at {clock(new Date(status.data.feed.outage_since ?? 0))}. New orders
+          are blocked until they resume.
           <Link href="/connections">Open Connections</Link>
         </div>
       )}
@@ -127,7 +126,7 @@ function Health({ failed }: { failed: boolean }) {
   const problem = failed
     ? 'Server not answering'
     : data && !data.feed.ok
-      ? 'Prices are stale'
+      ? 'Paper prices are stale'
       : data && !data.worker.ok
         ? 'Order matching stopped'
         : null

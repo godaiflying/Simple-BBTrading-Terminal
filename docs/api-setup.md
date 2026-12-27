@@ -2,11 +2,13 @@
 
 Nothing here is needed to use the paper terminal. Settings go in a file called `.env` next to `compose.yaml` (copy `.env.example`). They are read by the server and never sent to the browser. After a change, run `docker compose up -d`.
 
-**In this version, filling these in has no effect yet.** Connections shows "Settings found, not in use" so you can tell they were read.
+**Only the three view-only addresses below have an effect so far.** For the rest, Connections shows "Settings found, not in use" so you can tell they were read.
 
 | Service | Who issues it | Settings | Test without dealing | Powers | Known limits | Phase |
 |---|---|---|---|---|---|---|
 | Synthetic market | Built in | None | Connections, **Test** | Charts, quotes, paper fills, backtests | Fictional. Never closes or gaps | 1, works |
+| Coinbase | No key | `COINBASE_REST_URL`, `COINBASE_STREAM_URL` | Connections, **Test** | Live Bitcoin chart. View only | See [View-only prices](#view-only-prices) | 2, works |
+| FRED index closes | No key | `FRED_CSV_URL` | Connections, **Test** | Nasdaq 100, Nasdaq Composite and Dow closes. View only | One close a day, published the next US morning | 2, works |
 | Paper simulator | Built in | None | Connections, **Test** | Orders, positions, cash | Full fills only. No overnight financing | 1, works |
 | Fixture model | Built in | None | Connections, **Test** | Example drafts | Fixed rules, not a language model | 1, works |
 | OpenBB, Nasdaq provider | No key | None | Fetch AAPL daily bars | US daily bars | US only, daily | 2 |
@@ -22,6 +24,20 @@ Nothing here is needed to use the paper terminal. Settings go in a file called `
 | Other compatible server | Its operator | `COMPATIBLE_BASE_URL`, `COMPATIBLE_API_KEY`, `COMPATIBLE_MODEL` | One short question | Same | Features tested per server | 3 |
 
 These model keys are separate from any Claude Code, Claude or ChatGPT subscription.
+
+## View-only prices
+
+On by default, with no key. The API contacts Coinbase all the time it is running, and FRED at start and every six hours. To turn one off, put its name in `.env` with nothing after the `=`, then run `docker compose up -d`.
+
+These prices are for looking at. They cannot price or fill an order, trigger an alert, feed a backtest or go to a model.
+
+| | Coinbase | FRED |
+|---|---|---|
+| Markets | `REF:BTCUSD` | `REF:NDX`, `REF:COMP`, `REF:DJIA` |
+| Kept where | Memory only | Memory only |
+| Terms | Its data terms page refused to load, so its rules on storing and showing data are **unread** | [FRED's terms](https://fred.stlouisfed.org/legal/) allow personal, non-commercial use, but **say not to "store, cache, or archive"** its content, and restrict its use in software and AI. The index owners' copyright also applies |
+
+The app holds one copy of the FRED closes in memory so that it does not ask again each time a chart opens. Read strictly, that is a cache. Turn FRED off if you are not comfortable with it.
 
 ## IG demo account
 

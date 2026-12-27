@@ -35,6 +35,10 @@ services:
     # Provider keys go to the API only: not to the worker, and never to the web container.
     environment:
       <<: *backend-env
+      # View-only prices, no key. Setting one blank in .env turns it off, so this is `-` and not `:-`.
+      COINBASE_REST_URL: ${COINBASE_REST_URL-https://api.exchange.coinbase.com}
+      COINBASE_STREAM_URL: ${COINBASE_STREAM_URL-wss://ws-feed.exchange.coinbase.com}
+      FRED_CSV_URL: ${FRED_CSV_URL-https://fred.stlouisfed.org/graph/fredgraph.csv}
       FRED_API_KEY: ${FRED_API_KEY:-}
       IG_DEMO_API_KEY: ${IG_DEMO_API_KEY:-}
       IG_DEMO_IDENTIFIER: ${IG_DEMO_IDENTIFIER:-}

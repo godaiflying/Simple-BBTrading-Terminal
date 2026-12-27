@@ -8,6 +8,9 @@ export const ENDPOINTS = [
   'GET /api/instruments',
   'GET /api/quotes',
   'GET /api/bars',
+  'GET /api/reference/markets',
+  'GET /api/reference/quotes',
+  'GET /api/reference/bars',
   'GET /api/watchlists',
   'POST /api/watchlists',
   'PUT /api/watchlists/{watchlist_id}',
@@ -55,6 +58,8 @@ const AT_ONCE = 5
 const QUERY: Record<string, string> = {
   '/api/quotes': '?ids=SYN:AUX200',
   '/api/bars': '?id=SYN:AUX200&limit=1',
+  '/api/reference/quotes': '?ids=REF:BTCUSD,REF:NDX',
+  '/api/reference/bars': '?id=REF:BTCUSD&tf=1h&limit=1',
 }
 
 async function request(url: string, method: string): Promise<Response> {

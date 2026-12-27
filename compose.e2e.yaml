@@ -1,0 +1,21 @@
+# Added by scripts/e2e.sh only. Points the view-only prices at a stand-in, so no test calls a real source.
+services:
+  feeds:
+    build:
+      context: backend
+      target: test
+    image: southerly-backend-test
+    command: [python, tests/fake_feeds.py]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/fred.csv?id=DJIA', timeout=3)"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  api:
+    environment:
+      COINBASE_REST_URL: http://feeds:8080
+      COINBASE_STREAM_URL: ws://feeds:8081
+      FRED_CSV_URL: http://feeds:8080/fred.csv
+    depends_on:
+      feeds: { condition: service_healthy }
