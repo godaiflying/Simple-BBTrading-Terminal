@@ -31,8 +31,10 @@ All on 27 December 2026, on an Apple silicon Mac with Docker 27.5.1.
 
 | Check | Result |
 |---|---|
-| `scripts/test.sh` | 106 backend tests, lint and format check passed |
-| `scripts/e2e.sh` | 13 browser tests, lint and type check passed |
+| `scripts/test.sh` | 107 backend tests passed with 92% coverage. Lint, format, types and import rules passed |
+| `scripts/e2e.sh` | 14 browser tests, lint and type check passed |
+| `scripts/lint-workflows.sh` | Passed. **The workflows have not run on GitHub yet** |
+| Bad change made on purpose | Refused as it should be: wrong type, a model importing execution, execution importing a price provider, a model change without a migration, low coverage, and a badly formatted commit |
 | Clean copy started with the one README command | Started and traded. Images were already partly cached, so a first start will be slower |
 | Backup, new order, restore | The new order was gone and the earlier ones were intact |
 | Safety code removed on purpose | Tests failed as they should when the account lock, pending-order counting, resend guard, look-ahead guard or origin check was broken |
@@ -53,6 +55,7 @@ Not checked: Windows, Linux or Intel machines; Safari and Firefox; screen reader
 | Daily loss includes open losses from earlier days | Errs on the safe side |
 | Browser polls once a second | Enough for a local fixture. Streaming comes with real quotes |
 | No Automation screen yet | Nothing would run behind it. Phase 3 |
+| Checks run on GitHub for every pull request, and there is no delivery step | The app has no server to deploy to and must stay on this computer. Needs the settings in the README |
 | Strategy code is read-only | Your code must not run until it can be isolated. Phase 3 |
 
 ## Assumptions to correct if wrong

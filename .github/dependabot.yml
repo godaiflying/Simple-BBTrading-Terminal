@@ -1,0 +1,51 @@
+# Monthly update pull requests, one per ecosystem for small updates. Security fixes ignore the wait.
+version: 2
+
+updates:
+  - package-ecosystem: pip
+    directory: /backend
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      python:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      web:
+        update-types: [minor, patch]
+    ignore:
+      # Matches the Node version in web/Dockerfile.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: docker
+    directories: [/backend, /web]
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    ignore:
+      # Python and Node versions are chosen by hand: they also appear in CI, ruff, mypy and the README.
+      - dependency-name: python
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    ignore:
+      # A new major Postgres cannot open an existing data volume. Needs a dump and restore.
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions:
+        patterns: ["*"]
