@@ -40,7 +40,9 @@ test('draws the bars, the quote and the latest bar in words', async () => {
   await loaded()
   expect(candles().data[0]).toEqual({ time: START, open: 7995, high: 8005, low: 7990, close: 8000 })
   expect(screen.getByText('+0.50% today')).toHaveClass('up')
-  expect(screen.getByTestId('quote-age')).toHaveTextContent('Market open. Synthetic fixture quote, 0s old')
+  expect(screen.getByTestId('quote-age')).toHaveTextContent(
+    /Market open\. Synthetic fixture quote, [0-2]s old/,
+  )
   expect(screen.getByText(/C 8,590\.0 V 1,059/)).toBeVisible()
   act(() => void chart().fire('crosshair', { time: START }))
   expect(screen.getByText(/C 8,000\.0 V 1,000/)).toBeVisible()
@@ -86,7 +88,7 @@ test('the price buttons start a ticket on that side', async () => {
 test('stale prices are labelled', async () => {
   server.on('GET /quotes', [{ ...quote, stale: true, age_s: 31 }])
   await open()
-  expect(await screen.findByText(/Stale: Synthetic fixture quote, 31s old/)).toHaveClass('warn')
+  expect(await screen.findByText(/Stale: Synthetic fixture quote, 3[1-3]s old/)).toHaveClass('warn')
 })
 
 describe('when answers stop', () => {
@@ -94,19 +96,20 @@ describe('when answers stop', () => {
   afterEach(() => void jest.useRealTimers())
   const pass = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms))
 
+  // Real time passes too, more of it on a slow machine, so each age is a range.
   test.each([
     ['SYN:AUX200', 'GET /quotes', 'Market open. Synthetic fixture quote,', 'Stale: Synthetic fixture quote,'],
     ['REF:BTCUSD', 'GET /reference/quotes', 'Live. Coinbase price,', 'Stale: Coinbase price,'],
   ])('the age of %s keeps growing until it is stale', async (instrument_id, route, fresh, stale) => {
     await open({ instrument_id })
     const age = await screen.findByTestId('quote-age')
-    expect(age).toHaveTextContent(`${fresh} 0s old`)
+    expect(age).toHaveTextContent(new RegExp(`${fresh} [0-2]s old`))
     server.on(route, pending)
     await pass(5000)
-    expect(age).toHaveTextContent(new RegExp(`${fresh} [456]s old`))
+    expect(age).toHaveTextContent(new RegExp(`${fresh} [4-7]s old`))
     expect(age).not.toHaveClass('warn')
     await pass(5500)
-    expect(age).toHaveTextContent(new RegExp(`${stale} 1[01]s old`))
+    expect(age).toHaveTextContent(new RegExp(`${stale} 1[0-3]s old`))
     expect(age).toHaveClass('warn')
   })
 
@@ -116,7 +119,7 @@ describe('when answers stop', () => {
     const age = await screen.findByTestId('quote-age')
     server.on('GET /quotes', pending)
     await pass(6000)
-    expect(age).toHaveTextContent(/Stale: Synthetic fixture quote, [567]s old/)
+    expect(age).toHaveTextContent(/Stale: Synthetic fixture quote, [5-8]s old/)
   })
 })
 

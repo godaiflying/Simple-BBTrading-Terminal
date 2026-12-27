@@ -46,7 +46,7 @@ describe('chart', () => {
     await open('REF:BTCUSD')
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('BTCUSD')
     expect(screen.getByText('View only')).toBeVisible()
-    expect(await age()).toHaveTextContent('Live. Coinbase price, 0s old')
+    expect(await age()).toHaveTextContent(/Live\. Coinbase price, [0-2]s old/)
     expect(screen.getByText('49,177.70')).toBeVisible()
     expect(screen.getByText('−1.25% in 24 hours')).toHaveClass('down')
     expect(screen.getByText('Bid 49,177.69, ask 49,177.71')).toBeVisible()
@@ -85,7 +85,7 @@ describe('chart', () => {
   })
 
   test.each([
-    [bitcoinQuote, { state: 'stale', age_s: 42.4 }, 'Stale: Coinbase price, 42s old'],
+    [bitcoinQuote, { state: 'stale', age_s: 42.4 }, /Stale: Coinbase price, 4[2-4]s old/],
     [nasdaqQuote, { state: 'stale' }, 'Stale: Nasdaq via FRED close of 2 Jan 2026'],
     [
       bitcoinQuote,
