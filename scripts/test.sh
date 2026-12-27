@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Backend lint, type check, import rules and tests, in containers, on a throwaway database.
-# Needs only Docker. The coverage floor applies to full runs, not when you pass pytest arguments.
+# Needs only Docker. The coverage checks apply to full runs, not when you pass pytest arguments.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export POSTGRES_PASSWORD=southerly-local
@@ -31,10 +31,15 @@ static=$!
 
 failed=0
 "${compose[@]}" up -d --wait db 2>/dev/null
-[ $# -gt 0 ] || set -- --cov
+[ $# -gt 0 ] || set -- --cov --cov-report=term --cov-report=json:/tmp/coverage.json
 docker run --rm --network southerly-test_default \
   -e DATABASE_URL="postgresql+psycopg://southerly:southerly-local@db:5432/southerly" \
-  southerly-backend-test pytest "$@" || failed=1
+  southerly-backend-test sh -c '
+    failed=0
+    pytest "$@" || failed=1
+    [ ! -f /tmp/coverage.json ] || python check_functions.py /tmp/coverage.json || failed=1
+    exit $failed
+  ' pytest "$@" || failed=1
 wait "$static" || failed=1
 cat "$static_log"
 exit "$failed"

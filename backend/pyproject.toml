@@ -23,8 +23,9 @@ source = ["southerly"]
 branch = true
 
 [tool.coverage.report]
-# Just under the 92% measured when this was added. Raise it as coverage grows; do not lower it to pass.
-fail_under = 90
+# The floor for the whole of southerly/, branches included. Never lower it to pass: write the test.
+# check_functions.py also fails if any single function has no test.
+fail_under = 98
 skip_covered = true
 show_missing = true
 
