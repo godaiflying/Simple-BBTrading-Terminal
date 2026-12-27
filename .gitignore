@@ -1,0 +1,24 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
+out/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.tsbuildinfo
+test-results/
+playwright-report/
+backups/
+.DS_Store
+# Assistant working files live in the parent folder, never in this repo.
+CLAUDE.md
+CLAUDE.local.md
+HANDOFF.md
+.claude/
+SKILL.md
+SKILL.MD
+next-env.d.ts

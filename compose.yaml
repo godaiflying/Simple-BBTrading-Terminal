@@ -1,0 +1,80 @@
+name: southerly
+
+x-backend: &backend
+  build:
+    context: backend
+    target: runtime
+  image: southerly-backend
+  environment: &backend-env
+    DATABASE_URL: postgresql+psycopg://southerly:${POSTGRES_PASSWORD:-southerly-local}@db:5432/southerly
+    WEB_PORT: ${WEB_PORT:-3100}
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: southerly
+      POSTGRES_DB: southerly
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-southerly-local}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U southerly -d southerly]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  migrate:
+    <<: *backend
+    command: [alembic, upgrade, head]
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    # Provider keys go to the API only: not to the worker, and never to the web container.
+    environment:
+      <<: *backend-env
+      FRED_API_KEY: ${FRED_API_KEY:-}
+      IG_DEMO_API_KEY: ${IG_DEMO_API_KEY:-}
+      IG_DEMO_IDENTIFIER: ${IG_DEMO_IDENTIFIER:-}
+      IG_DEMO_PASSWORD: ${IG_DEMO_PASSWORD:-}
+      IG_DEMO_ACCOUNT_ID: ${IG_DEMO_ACCOUNT_ID:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      COMPATIBLE_BASE_URL: ${COMPATIBLE_BASE_URL:-}
+      COMPATIBLE_MODEL: ${COMPATIBLE_MODEL:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    restart: unless-stopped
+
+  worker:
+    <<: *backend
+    command: [python, -m, southerly.worker]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  web:
+    build: web
+    image: southerly-web
+    # Loopback only. Do not change this to 0.0.0.0: there is no login.
+    ports: ["127.0.0.1:${WEB_PORT:-3100}:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  db:
