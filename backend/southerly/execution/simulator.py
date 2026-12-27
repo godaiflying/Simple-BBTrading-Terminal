@@ -10,8 +10,6 @@ Fill policy (deterministic given the quote):
 Lock order is always account row first, so fills on one account are serialised.
 """
 
-from decimal import Decimal
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -82,7 +80,7 @@ class PaperBroker:
             for position in open_positions(session, account_id):
                 quote = self._fresh_quote(position.instrument_id)
                 exit_reason = _exit_reason(position, quote) if quote else None
-                if exit_reason:
+                if quote and exit_reason:
                     self._exit(session, position, quote, exit_reason)
 
     def _exit(self, session: Session, position: Position, quote: Quote, reason: str) -> None:
@@ -125,8 +123,8 @@ class PaperBroker:
             )
         ).one_or_none()
 
-        opposing = position is not None and position.side != order.side
-        if order.reduce_only and (not opposing or position.size < order.size):
+        closing = position if position is not None and position.side != order.side else None
+        if order.reduce_only and (closing is None or closing.size < order.size):
             transition(
                 session,
                 order,
@@ -137,22 +135,20 @@ class PaperBroker:
             )
             return
 
-        closed = min(order.size, position.size) if opposing else ZERO
+        closed = min(order.size, closing.size) if closing is not None else ZERO
         opened = order.size - closed
         realised = ZERO
-        if closed:
-            move = (
-                price - position.average_price if position.side == "buy" else position.average_price - price
-            )
+        if closing is not None:
+            move = price - closing.average_price if closing.side == "buy" else closing.average_price - price
             realised = cents(move * closed * instrument.contract_size * fx)
-            position.size -= closed
-            position.realised_pnl += realised
-            if position.size == 0:
-                position.closed_at = now()
+            closing.size -= closed
+            closing.realised_pnl += realised
+            if closing.size == 0:
+                closing.closed_at = now()
                 self._cancel_orphans(session, order)
                 # Release the one-open-position-per-instrument slot before any flip.
                 session.flush()
-        if opened and position is not None and not opposing:
+        if opened and position is not None and closing is None:
             total = position.size + opened
             position.average_price = (position.average_price * position.size + price * opened) / total
             position.size = total
@@ -171,6 +167,7 @@ class PaperBroker:
             session.add(position)
             session.flush()
 
+        assert position is not None
         commission = cents(instrument.commission(order.size * instrument.contract_size * price) * fx)
         fill = Fill(
             account_id=order.account_id,
@@ -227,7 +224,8 @@ class PaperBroker:
 def _is_triggered(order: Order, quote: Quote) -> bool:
     if order.order_type == "market":
         return True
-    touch, level = quote.entry(order.side), Decimal(order.price)
+    assert order.price is not None
+    touch, level = quote.entry(order.side), order.price
     return touch <= level if (order.side == "buy") == (order.order_type == "limit") else touch >= level
 
 

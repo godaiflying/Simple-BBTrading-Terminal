@@ -8,3 +8,74 @@ ignore = ["B008"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q -p no:cacheprovider"
+
+[tool.mypy]
+python_version = "3.12"
+files = ["southerly"]
+check_untyped_defs = true
+disallow_untyped_defs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+enable_error_code = ["ignore-without-code"]
+
+[tool.coverage.run]
+source = ["southerly"]
+branch = true
+
+[tool.coverage.report]
+# Just under the 92% measured when this was added. Raise it as coverage grows; do not lower it to pass.
+fail_under = 90
+skip_covered = true
+show_missing = true
+
+# Safety rules about who may import whom. Each covers indirect imports unless it says otherwise.
+[tool.importlinter]
+root_package = "southerly"
+
+[[tool.importlinter.contracts]]
+name = "Models get no keys, account data, database or execution"
+type = "forbidden"
+source_modules = ["southerly.ai.providers", "southerly.ai.schema"]
+forbidden_modules = [
+  "southerly.api",
+  "southerly.config",
+  "southerly.db",
+  "southerly.execution",
+  "southerly.models",
+  "southerly.portfolio",
+  "southerly.state",
+]
+
+[[tool.importlinter.contracts]]
+name = "Drafting can check an order but never submit or fill one"
+type = "forbidden"
+source_modules = ["southerly.ai"]
+forbidden_modules = ["southerly.execution.service", "southerly.execution.simulator"]
+
+[[tool.importlinter.contracts]]
+name = "Only the order service uses the simulator directly"
+type = "forbidden"
+source_modules = [
+  "southerly.ai",
+  "southerly.api",
+  "southerly.backtest",
+  "southerly.marketdata",
+  "southerly.portfolio",
+  "southerly.state",
+  "southerly.worker",
+]
+forbidden_modules = ["southerly.execution.simulator"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Market data and backtests cannot reach execution"
+type = "forbidden"
+source_modules = ["southerly.backtest", "southerly.marketdata"]
+forbidden_modules = ["southerly.execution"]
+
+# Add each new provider here. Execution is handed a feed; it never picks one.
+[[tool.importlinter.contracts]]
+name = "Execution cannot reach a concrete price provider"
+type = "forbidden"
+source_modules = ["southerly.execution"]
+forbidden_modules = ["southerly.marketdata.synthetic", "southerly.state"]

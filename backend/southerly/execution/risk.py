@@ -4,6 +4,7 @@ Exposure is projected on the worst case: an order that is pending or working is 
 exposure unless it is reduce-only, so several orders can never slip past a limit together.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
@@ -18,6 +19,8 @@ from ..marketdata.base import FeedUnavailable, MarketData, Quote
 from ..models import Order, RiskLimits
 from ..portfolio import ZERO, Valuation, cents, pending_orders, value_account
 from .orders import OrderTerms, signed
+
+CheckFn = Callable[[str, bool, str, str], bool]  # code, ok, message if passed, message if failed
 
 
 @dataclass(frozen=True)
@@ -167,7 +170,7 @@ def evaluate(
     )
 
 
-def _check_size(terms: OrderTerms, instrument: Instrument, check) -> None:
+def _check_size(terms: OrderTerms, instrument: Instrument, check: CheckFn) -> None:
     ok = terms.size >= instrument.min_size and terms.size % instrument.size_step == 0
     check(
         "size",
@@ -177,7 +180,9 @@ def _check_size(terms: OrderTerms, instrument: Instrument, check) -> None:
     )
 
 
-def _check_prices(terms: OrderTerms, instrument: Instrument, quote: Quote, entry: Decimal, check) -> None:
+def _check_prices(
+    terms: OrderTerms, instrument: Instrument, quote: Quote, entry: Decimal, check: CheckFn
+) -> None:
     prices = [p for p in (terms.price, terms.attached_stop, terms.attached_target) if p is not None]
     if prices:
         check(
@@ -225,7 +230,7 @@ def _check_limits(
     instrument_exposure: Decimal,
     other_exposure: Decimal,
     available_after: Decimal,
-    check,
+    check: CheckFn,
 ) -> None:
     permitted = limits.permitted_instruments
     check(
@@ -260,7 +265,7 @@ def _check_limits(
         "Within the daily loss limit",
         f"Today's loss of A${-account.day_pnl:,} has reached the A${limits.max_daily_loss:,.0f} limit",
     )
-    recent = session.scalar(
+    recent = session.execute(
         select(func.count())
         .select_from(Order)
         .where(
@@ -270,7 +275,7 @@ def _check_limits(
             Order.reduce_only.is_(False),
             Order.created_at > now() - timedelta(minutes=1),
         )
-    )
+    ).scalar_one()
     check(
         "order_rate",
         recent < limits.max_orders_per_minute,

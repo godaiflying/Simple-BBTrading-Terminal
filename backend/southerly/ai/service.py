@@ -4,6 +4,7 @@ submits it through the normal ticket, where every check runs again."""
 from datetime import timedelta
 
 from pydantic import ValidationError
+from sqlalchemy.orm import Session
 
 from ..audit import record
 from ..clock import now
@@ -93,7 +94,9 @@ def _review(decision: NoTrade | Propose, instrument_id: str) -> list[dict]:
     return problems
 
 
-def _judge(session, account_id: str, decision: Propose, market: MarketData) -> tuple[list[dict], str]:
+def _judge(
+    session: Session, account_id: str, decision: Propose, market: MarketData
+) -> tuple[list[dict], str]:
     try:
         terms = OrderTerms.model_validate(decision.model_dump(include=set(OrderTerms.model_fields)))
     except ValidationError as error:

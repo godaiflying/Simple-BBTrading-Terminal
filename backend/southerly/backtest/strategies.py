@@ -55,7 +55,9 @@ class Strategy(Protocol):
     id: str
     name: str
     summary: str
-    params: tuple[Param, ...]
+
+    @property
+    def params(self) -> tuple[Param, ...]: ...
 
     def on_bar(self, history: History, position: int, params: dict) -> Signal | None:
         """Return None to keep the current position."""

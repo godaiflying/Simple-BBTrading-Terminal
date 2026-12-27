@@ -5,15 +5,16 @@ carry this app's own Origin. The Host check stops DNS rebinding, where a hostile
 127.0.0.1 and would otherwise look same-origin.
 """
 
+from starlette.middleware.base import RequestResponseEndpoint
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from ..config import settings
 
 _SAFE = {"GET", "HEAD", "OPTIONS"}
 
 
-async def guard(request: Request, call_next):
+async def guard(request: Request, call_next: RequestResponseEndpoint) -> Response:
     # The web container proxies /api and passes the browser's host along. The API port is not published,
     # so a request without the header comes from inside the Compose network (the health check).
     host = request.headers.get("x-forwarded-host")

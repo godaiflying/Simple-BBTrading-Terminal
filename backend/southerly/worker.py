@@ -3,6 +3,7 @@
 import logging
 import signal
 import threading
+from collections.abc import Callable
 
 from sqlalchemy import select
 
@@ -46,7 +47,7 @@ def tick(service: OrderService, market: MarketData) -> None:
         state.put(session, state.HEARTBEAT_KEY, {"at": now().isoformat()})
 
 
-def _loop(stop: threading.Event, name: str, step, idle_s: float) -> None:
+def _loop(stop: threading.Event, name: str, step: Callable[[], bool | None], idle_s: float) -> None:
     while not stop.is_set():
         try:
             busy = step()

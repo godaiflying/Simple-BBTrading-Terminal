@@ -6,6 +6,7 @@ from decimal import Decimal
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from .. import state
 from ..audit import record
@@ -34,7 +35,7 @@ service = OrderService(state.market)
 ClientId = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
 
 
-def _paper_account(session, account_id: str) -> Account:
+def _paper_account(session: Session, account_id: str) -> Account:
     account = session.get(Account, account_id)
     if account is None:
         raise HTTPException(404, "Unknown account")
@@ -216,7 +217,7 @@ def put_limits(account_id: str, body: RiskLimitsBody) -> RiskLimitsBody:
     return body
 
 
-def _audit_rows(session, order_id: str | None, limit: int) -> list[AuditEvent]:
+def _audit_rows(session: Session, order_id: str | None, limit: int) -> list[AuditEvent]:
     query = select(AuditEvent).order_by(AuditEvent.id.desc()).limit(limit)
     return list(session.scalars(query.where(AuditEvent.order_id == order_id) if order_id else query))
 
