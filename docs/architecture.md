@@ -26,6 +26,8 @@ Only `web` is reachable from the computer, and only on loopback. Postgres and th
 | `ai/` | `schema.py` the only answer shape accepted, `providers.py`, `service.py` turns answers into drafts |
 | `worker.py` | Every second: reconcile, match orders and stops, check alerts. In a second thread: backtests |
 
+Who may import whom is enforced by the import rules in `backend/pyproject.toml`: models cannot reach keys, account data or execution, and execution cannot reach a concrete price provider. Add each new provider to that list.
+
 ## The life of an order
 
 ```mermaid

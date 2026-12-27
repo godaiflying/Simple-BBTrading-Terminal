@@ -89,6 +89,7 @@ class _Book:
 
     def close(self, mid: Decimal, at: int, reason: str) -> None:
         trade = self.trade
+        assert trade is not None
         price, commission = self._execute(mid, -self.direction, at)
         units = self.size * self.instrument.contract_size
         gross = (price - trade.entry_price) * self.direction * units * self.fx(at)
@@ -100,6 +101,7 @@ class _Book:
         self.direction, self.stop, self.target, self.trade = 0, None, None, None
 
     def finance(self, mid: Decimal, days: int, at: int) -> None:
+        assert self.trade is not None
         units = self.size * self.instrument.contract_size
         charge = units * mid * self.fx(at) * self.costs.financing_rate / 365 * days
         self.cash -= charge
@@ -109,6 +111,7 @@ class _Book:
     def equity(self, mid: Decimal, at: int) -> Decimal:
         if not self.direction:
             return self.cash
+        assert self.trade is not None
         exit_price = mid - self.direction * self.instrument.spread / 2
         units = self.size * self.instrument.contract_size
         return self.cash + (exit_price - self.trade.entry_price) * self.direction * units * self.fx(at)
