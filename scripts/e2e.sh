@@ -1,17 +1,35 @@
 #!/usr/bin/env bash
-# Browser tests against a throwaway copy of the whole app, on its own port and database.
-# Your own paper account is never touched. Needs Docker, Node 22 and Google Chrome.
+# Web lint and type check, then browser tests against a throwaway copy of the whole app, on its own
+# port and database. Your own paper account is never touched. Needs Docker, Node 22 and Google Chrome.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# Quick checks first, so a mistake shows before the slow build.
+(
+  cd web
+  [ -d node_modules ] || npm ci --no-audit --no-fund
+  npm run -s lint
+  npm run -s typecheck
+)
+
 export WEB_PORT="${E2E_PORT:-3199}" POSTGRES_PASSWORD=southerly-local
+results="$PWD/web/test-results"
 compose=(docker compose -p southerly-e2e --env-file /dev/null)
 cleanup() { "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1; }
-trap cleanup EXIT
+finish() {
+  local status=$?
+  if [ "$status" -ne 0 ]; then
+    # The logs disappear with the containers. A file keeps them from burying the failure above.
+    mkdir -p "$results"
+    "${compose[@]}" logs --no-color >"$results/containers.log" 2>&1 || true
+    echo "Container logs: web/test-results/containers.log" >&2
+  fi
+  cleanup || true
+  exit "$status"
+}
 cleanup || true
+trap finish EXIT
 "${compose[@]}" --progress quiet build
 "${compose[@]}" up -d --wait
 cd web
-[ -d node_modules ] || npm ci --no-audit --no-fund
-npm run -s lint
-npm run -s typecheck
 E2E_PORT="$WEB_PORT" npx playwright test "$@"
