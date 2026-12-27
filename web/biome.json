@@ -1,7 +1,15 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "files": {
-    "includes": ["**", "!.next", "!node_modules", "!next-env.d.ts", "!test-results", "!playwright-report"]
+    "includes": [
+      "**",
+      "!.next",
+      "!node_modules",
+      "!next-env.d.ts",
+      "!test-results",
+      "!playwright-report",
+      "!coverage"
+    ]
   },
   "formatter": {
     "indentStyle": "space",
@@ -20,5 +28,11 @@
         "noDescendingSpecificity": "off"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["tests/**"],
+      "linter": { "rules": { "suspicious": { "noExplicitAny": "off" } } }
+    }
+  ]
 }
