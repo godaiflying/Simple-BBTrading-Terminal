@@ -1,2 +1,2 @@
-def test_this_fails_on_purpose():
-    raise AssertionError("Throwaway: proves a failing test blocks merging")
+def test_this_passes():
+    assert sum([1, 1]) == 2
