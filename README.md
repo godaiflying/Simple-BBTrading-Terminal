@@ -41,11 +41,21 @@ Keys: `/` or `Cmd+K` find, `1`–`5` screens, `B` buy ticket, `S` sell ticket. N
 
 | Command | What it runs | Needs |
 |---|---|---|
-| `scripts/test.sh` | Lint, format check and backend tests on real Postgres | Docker |
-| `scripts/test.sh tests/test_orders.py` | One file | Docker |
+| `scripts/test.sh` | Python lint, format, types and import rules, then backend tests on real Postgres with a coverage floor | Docker |
+| `scripts/test.sh tests/test_orders.py` | The same checks with one test file, no coverage floor | Docker |
 | `scripts/e2e.sh` | Web lint, type check, and the browser tests against a throwaway copy of the app | Docker, Node 22, Google Chrome |
+| `scripts/lint-workflows.sh` | GitHub workflows, shell scripts and the git hook | Docker |
 
-Neither touches your own paper account: each uses its own database and removes it afterwards.
+None of these touches your own paper account: the test scripts use their own databases and remove them afterwards.
+
+**Before each commit.** Run `git config core.hooksPath .githooks` once per computer. Lint and format then run on what you are committing. If Docker or `web/node_modules` is missing you get a warning and the commit goes through, because GitHub checks it again.
+
+**On GitHub.** Every pull request runs the three scripts above as `Backend`, `Web and browser` and `Workflows`. A weekly audit looks for known vulnerabilities, and Dependabot proposes updates monthly. These settings live on GitHub, not in the code:
+
+1. Settings → Advanced Security: CodeQL default setup, Dependabot alerts, secret scanning and push protection on.
+2. Settings → Rules: a ruleset for `main` that requires a pull request (0 approvals), the three checks above and CodeQL results, and blocks force pushes and deletion.
+
+Renaming a job in `ci.yml` means updating the ruleset too, or pull requests wait forever.
 
 ## Find your way around
 

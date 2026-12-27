@@ -1,0 +1,37 @@
+# Known vulnerabilities in what the app ships. Separate from CI, because a new advisory
+# should not block an unrelated pull request.
+name: Audit
+
+on:
+  schedule:
+    - cron: "17 20 * * 0" # Monday morning in Sydney
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit
+  cancel-in-progress: false
+
+jobs:
+  python:
+    name: Python packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: pipx run pip-audit==2.10.1 -r backend/requirements.txt
+
+  web:
+    name: Web packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm audit --omit=dev
+        working-directory: web
